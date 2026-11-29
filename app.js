@@ -10,6 +10,8 @@
   const GROUPS = { ot: 'Old Testament', dc: 'Deuterocanon & Apocrypha', nt: 'New Testament', quran: 'Quran' };
   const corpusOf = code => bookGroup[code] === 'quran' ? 'quran' : 'bible';
   const RTL = { he: 1, ar: 1 };
+  // Hebrew for display: letters and vowels, without the cantillation marks, paseq and meteg, which many phones draw badly.
+  const heb = s => s.replace(/[\u0591-\u05AF\u05BD]/g, '').replace(/\s*\u05C0\s*/g, ' ');
   const pref = { bible: 'WEB', quran: 'PICK' };
   const VIEW_GROUP = { orthodox: 'christian', catholic: 'christian', protestant: 'christian', sunni: 'muslim', shia: 'muslim' };
   let M, C, B, G, SITE_CFG = {}, tr, refRe, refOne, viewFilter = 'all', lastQ, renderId = 0;
@@ -100,8 +102,149 @@
   const POPULAR = ['trinity', 'jesus-divinity', 'crucifixion', 'salvation', 'afterlife', 'muhammad-in-bible', 'bible-changed', 'sunni-shia', 'food-laws', 'prayer', 'messiah', 'original-sin'];
   const SUGGEST = ['Explain the Trinity to me, I\'m a Muslim', 'Where is the Trinity in the Old and New Testament?', 'Was Jesus crucified?', 'Is Muhammad in the Bible?',
     'Why don\'t Jews believe in Jesus?', 'What happens after we die?', 'Is pork forbidden?', 'What\'s the difference between Sunni and Shia?'];
+  /* ---------- voice: speak a question, or talk to the AI and hear it answer ---------- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const TTS = 'speechSynthesis' in window;
+  const MIC_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  let voiceMode = false, rec = null;
+  function listen(onText, onDone) {
+    if (!SR) return onDone && onDone('');
+    try { if (rec) rec.abort(); } catch (e) {}
+    rec = new SR(); rec.lang = navigator.language || 'en-GB'; rec.interimResults = true; rec.continuous = false;
+    let final = '';
+    rec.onresult = e => { let t = ''; for (const r of e.results) { t += r[0].transcript; if (r.isFinal) final = t; } onText(t); };
+    rec.onerror = () => {}; rec.onend = () => { rec = null; onDone && onDone(final.trim()); };
+    try { rec.start(); } catch (e) { onDone && onDone(''); }
+  }
+  // Dictation into any question box.
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.mic-btn'); if (!b) return;
+    e.preventDefault();
+    const ta = b.closest('form').querySelector('textarea');
+    if (b.classList.contains('on')) { try { rec && rec.stop(); } catch (x) {} return; }
+    const before = ta.value.trim() ? ta.value.trim() + ' ' : '';
+    b.classList.add('on');
+    listen(t => { ta.value = before + t; ta.dispatchEvent(new Event('input')); }, () => { b.classList.remove('on'); ta.focus(); });
+  });
+  // Text to read aloud: no markdown, citation numbers, links or non-Latin scripts.
+  const spoken = s => s.replace(/\s*\[(\d+)\]/g, '').replace(/[*_#>`]/g, '').replace(/\([^)]*[֐-׿؀-ۿͰ-Ͽ][^)]*\)/g, '')
+    .replace(/[֐-׿؀-ۿݐ-ݿͰ-Ͽἀ-῿«»]+/g, '').replace(/^\s*[-•]\s*/gm, '').replace(/\s+/g, ' ').trim();
+  const MALE = /Daniel|Arthur|Oliver|Aaron|Alex|Fred|Rishi|Tom|Evan|Nathan|Gordon|Lee|Reed|Eddy|Rocko|Grandpa|Google UK English Male|David|Guy|Ryan|Mark|George|Thomas|James|Christopher|Eric|Andrew|Brian|Davis|Tony/i;
+  const enVoices = () => speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+  const quality = v => (/premium/i.test(v.name) ? 3 : /enhanced|natural|neural/i.test(v.name) ? 2 : /Google/i.test(v.name) ? 1 : 0);
+  // Each character gets its own voice: men a male voice, women a female one, the best available first.
+  function pickVoice() {
+    const vs = enVoices().sort((x, y) => quality(y) - quality(x)), keys = Object.keys(CLERGY);
+    if (!clergy) return vs.filter(v => MALE.test(v.name))[0] || vs[0] || null;
+    const female = CLERGY[clergy][3] === 'f', pool = vs.filter(v => female ? !MALE.test(v.name) : MALE.test(v.name));
+    const same = keys.filter(k => (CLERGY[k][3] === 'f') === female), n = same.indexOf(clergy);
+    return pool.length ? pool[n % pool.length] : vs[0] || null; }
+  // Natural studio voices (Deepgram Aura on Cloudflare), one per character; the device's own voice only if that fails.
+  const AURA = { '': '2:atlas', 'orthodox-priest': 'zeus', 'catholic-priest': 'orpheus', 'protestant-pastor': 'arcas', 'sunni-imam': 'orion',
+    'shia-sheikh': 'perseus', 'orthodox-rabbi': 'helios', 'reform-rabbi': 'angus' };
+  const player = new Audio(); player.preload = 'auto';
+  let sayId = 0;
+  // A tiny silent sound played from the user's tap, so phones allow the voice to play afterwards.
+  function unlockAudio() { try { const n = 800, b = new ArrayBuffer(44 + n * 2), d = new DataView(b), w = (o, s) => [...s].forEach((c, k) => d.setUint8(o + k, c.charCodeAt(0)));
+    w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 2, true);
+    player.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); player.play().catch(() => {}); } catch (e) {} }
+  const ttsUrl = () => (SITE_CFG.aiEndpoint || '').trim().replace(/\/?$/, '/') + '?tts';
+  const fetchVoice = (text, voice) => fetch(ttsUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice }) })
+    .then(r => { if (!r.ok) throw new Error('tts'); return r.blob(); }).then(bl => URL.createObjectURL(bl));
+  function sayDevice(parts, onEnd, onPart, id) {
+    if (!TTS) return onEnd && onEnd();
+    let i = 0; const v = pickVoice();
+    const next = () => { if (!voiceMode || id !== sayId) return; if (i >= parts.length) return onEnd && onEnd();
+      if (onPart) onPart(i); const u = new SpeechSynthesisUtterance(parts[i++].trim()); if (v) u.voice = v; u.rate = clergy ? .92 : 1; u.pitch = clergy ? .88 : 1; u.onend = next; u.onerror = next; speechSynthesis.speak(u); };
+    next();
+  }
+  function say(text, onEnd, onPart) {
+    const id = ++sayId; if (TTS) speechSynthesis.cancel(); player.pause();
+    const parts = spoken(text).match(/[^.!?]+[.!?]*/g) || [];
+    // Group sentences into chunks of about 300 characters: the first starts quickly, the next loads while one plays.
+    const chunks = []; parts.forEach((s, k) => { const c = chunks[chunks.length - 1]; if (c && c.text.length + s.length < 300) { c.text += ' ' + s.trim(); c.parts.push(k); } else chunks.push({ text: s.trim(), parts: [k] }); });
+    const voice = AURA[clergy || ''] || '2:atlas', urls = chunks.map(() => null);
+    const load = k => k < chunks.length && !urls[k] ? (urls[k] = fetchVoice(chunks[k].text, voice)) : urls[k];
+    let k = 0;
+    const play = async () => {
+      if (!voiceMode || id !== sayId) return;
+      if (k >= chunks.length) return onEnd && onEnd();
+      let src; try { src = await load(k); } catch (e) { return sayDevice(parts.slice(chunks[k].parts[0]), onEnd, onPart ? n => onPart(n + chunks[k].parts[0]) : null, id); }
+      if (!voiceMode || id !== sayId) return;
+      load(k + 1);
+      if (onPart) onPart(chunks[k].parts[0]);
+      const c = chunks[k], n = c.parts.length;
+      player.ontimeupdate = () => { if (onPart && player.duration) onPart(c.parts[Math.min(n - 1, Math.floor(player.currentTime / player.duration * n))]); };
+      player.onended = () => { k++; play(); };
+      player.onerror = () => { k++; play(); };
+      player.src = src; player.play().catch(() => sayDevice(parts.slice(c.parts[0]), onEnd, onPart ? m => onPart(m + c.parts[0]) : null, id));
+    };
+    play();
+  }
+
+  const GREET = { '': 'Hello. Ask me anything about Christianity, Islam or Judaism.',
+    'orthodox-priest': 'Peace be with you. I am Father Peter, an Orthodox priest. How can I help you with your faith today?',
+    'catholic-priest': 'Peace be with you. I am Father Thomas, a Catholic priest. What is on your heart today?',
+    'protestant-pastor': 'Hello, friend. I am Pastor James. How can I help you with your faith today?',
+    'sunni-imam': 'As-salamu alaykum. I am Imam Yusuf. How can I help you today?',
+    'shia-sheikh': 'Salam alaykum. I am Sheikh Hasan. What would you like to ask me?',
+    'orthodox-rabbi': 'Shalom. I am Rabbi David. What would you like to talk about?',
+    'reform-rabbi': 'Shalom. I am Rabbi Michael. How can I help you today?' };
+  function talk(who) {
+    if (!SR) { alert('Talking needs a browser with speech recognition: Safari on iPhone, or Chrome. You can still type your question.'); return; }
+    voiceMode = true;
+    const people = [['', '✦', 'Contradiction AI', 'All three faiths', 'all']].concat(Object.entries(CLERGY).map(([k, c]) => [k, GLYPH[c[0]], c[1], c[2], c[0]]));
+    const ov = document.createElement('div'); ov.className = 'talk';
+    ov.innerHTML = '<div class="talk-in"><div class="talk-pick"><p class="talk-guide">Who would you like to talk to?</p><div class="talk-people">' +
+      people.map(p => '<button type="button" class="tp ' + p[4] + '" data-who="' + p[0] + '"><span class="tp-g" style="background:' + lookBg(p[0]) + '">' + symSvg(p[0], 26) + '</span><strong>' + esc(p[2]) + '</strong><small>' + esc(p[3]) + '</small></button>').join('') + '</div></div>' +
+      '<div class="talk-call" hidden><p class="talk-guide"></p><button class="talk-orb" type="button" aria-label="Tap to speak"><span></span><i class="orb-sym"></i></button><p class="talk-state"></p><p class="talk-text"></p><div class="talk-log" aria-live="polite"></div>' +
+      '<button type="button" class="talk-change">Talk to someone else</button></div><button class="btn talk-end" type="button">End</button></div>';
+    document.body.append(ov);
+    const st = ov.querySelector('.talk-state'), tx = ov.querySelector('.talk-text'), orb = ov.querySelector('.talk-orb'), pick = ov.querySelector('.talk-pick'), call = ov.querySelector('.talk-call'), log = ov.querySelector('.talk-log');
+    const whoName = () => clergy ? CLERGY[clergy][1] : 'Contradiction AI';
+    const addLine = (name, text, me) => { const d = document.createElement('div'); d.className = 'tl-line' + (me ? ' me' : ''); d.innerHTML = '<b>' + esc(name) + '</b><p></p>'; d.querySelector('p').textContent = text; log.append(d); log.scrollTop = log.scrollHeight; return d; };
+    const set = (s, cls) => { st.textContent = s; ov.dataset.s = cls; };
+    const stop = () => { try { rec && rec.abort(); } catch (e) {} if (TTS) speechSynthesis.cancel(); sayId++; player.pause(); };
+    const end = () => { voiceMode = false; stop(); ov.remove(); };
+    const hear = () => { if (!voiceMode) return; set('Listening… speak now', 'listen'); tx.textContent = '';
+      listen(t => { tx.textContent = t; }, async q => {
+        if (!voiceMode) return;
+        if (!q) { set('Tap the circle and speak', 'idle'); return; }
+        tx.textContent = ''; addLine('You', q, true);
+        set('Thinking…', 'think');
+        if (!/^#\/ask/.test(location.hash)) { location.hash = '#/ask'; await new Promise(r => setTimeout(r, 400)); }
+        const a = await answer(q).catch(() => '');
+        if (!voiceMode) return;
+        if (!a) { set('Sorry, I could not answer that. Tap to try again.', 'idle'); return; }
+        set('Speaking… tap to interrupt', 'speak'); tx.textContent = '';
+        const line = addLine(whoName(), ''), parts = spoken(a).match(/[^.!?]+[.!?]*/g) || [];
+        line.querySelector('p').innerHTML = parts.map((s, i) => '<span data-i="' + i + '">' + esc(s) + '</span>').join('');
+        say(a, () => { line.querySelectorAll('span').forEach(x => x.classList.remove('now')); if (voiceMode) hear(); },
+          i => { line.querySelectorAll('span').forEach(x => x.classList.toggle('now', +x.dataset.i === i)); const s = line.querySelector('[data-i="' + i + '"]'); if (s) s.scrollIntoView({ block: 'nearest' }); });
+      }); };
+    const choose = k => {
+      clergy = k; store.set('clergy', k); guide = k ? CLERGY[k][0] : 'all'; store.set('guide', guide); chatLog = [];
+      if (/^#\/ask/.test(location.hash)) renderChat();
+      pick.hidden = true; call.hidden = false;
+      call.querySelector('.talk-guide').textContent = k ? CLERGY[k][1] + ' · ' + CLERGY[k][2] : 'Contradiction AI · all three faiths';
+      orb.style.background = lookBg(k); orb.querySelector('.orb-sym').innerHTML = symSvg(k, 74); orb.style.boxShadow = '0 0 70px ' + (LOOK[k] || LOOK[''])[1] + '88'; log.innerHTML = '';
+      // iPhones only allow speech that starts from a tap: this greeting comes from the tap on the person.
+      tx.textContent = ''; addLine(k ? CLERGY[k][1] : 'Contradiction AI', GREET[k] || GREET['']);
+      unlockAudio(); set('Speaking…', 'speak');
+      const gl = log.lastElementChild;
+      say(GREET[k] || GREET[''], () => hear(), () => {});
+    };
+    ov.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => choose(b.dataset.who)));
+    ov.querySelector('.talk-change').addEventListener('click', () => { stop(); call.hidden = true; pick.hidden = false; ov.dataset.s = ''; });
+    orb.addEventListener('click', () => { stop(); setTimeout(hear, 150); });
+    ov.querySelector('.talk-end').addEventListener('click', end);
+    if (typeof who === 'string') choose(who);
+  }
+  document.addEventListener('click', e => { const t = e.target.closest('[data-talk]'); if (t) { e.preventDefault(); talk(t.dataset.talk === undefined || t.dataset.talk === '' && !t.hasAttribute('data-who-set') ? undefined : t.dataset.talk); } });
+  if (TTS) speechSynthesis.getVoices();
+
   const askBox = ph => '<form class="askbox"><textarea name="q" rows="1" placeholder="' + esc(ph) + '" aria-label="Your question" enterkeyhint="send"></textarea>' +
-    '<button class="send" aria-label="Ask">' + SEND_SVG + '</button></form>';
+    (SR ? '<button class="mic-btn" type="button" aria-label="Speak your question" title="Speak">' + MIC_SVG + '</button>' : '') + '<button class="send" aria-label="Ask">' + SEND_SVG + '</button></form>';
   function bindAsk(onSubmit) {
     const f = app.querySelector('form.askbox');
     if (!f) return;
@@ -117,7 +260,7 @@
       if ((e.key === 'Enter' || e.keyCode === 13) && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); }
     });
     f.addEventListener('submit', e => { e.preventDefault(); go(); });
-    if (!f.closest('.trainer')) attachSuggest(ta, { onAsk: onSubmit });
+    // No suggestion pop-ups in the AI question boxes: they covered the answer while typing.
   }
   /* Suggestions while typing: little boxes under a search or question box. */
   let suggestPool = null;
@@ -195,34 +338,78 @@
     ['#/lib/c/' + encodeURIComponent('Creeds, confessions and catechisms'), 'Creeds', 'What the churches confess'], ['#/search', 'Search everything', 'Every word, every text']
   ].map(x => '<a href="' + x[0] + '"><strong>' + x[1] + '</strong><span>' + x[2] + '</span></a>').join('') + '</div>';
 
+  /* Verse of the day: one theme in the Torah, the Gospel and the Quran, in English and the original. */
+  const VOD = [
+    ['There is one God', 'Deuteronomy 6:4', 'Mark 12:29', 'Quran 112:1-4'],
+    ['God is merciful', 'Psalm 145:9', 'Luke 6:36', 'Quran 7:156'],
+    ['In the beginning', 'Genesis 1:1', 'John 1:1-3', 'Quran 2:117'],
+    ['Do not kill', 'Exodus 20:13', 'Matthew 5:21-22', 'Quran 5:32'],
+    ['God is near', 'Psalm 145:18', 'James 4:8', 'Quran 2:186'],
+    ['Forgiveness', 'Isaiah 1:18', '1 John 1:9', 'Quran 39:53'],
+    ['The faith of Abraham', 'Genesis 15:6', 'Romans 4:3', 'Quran 2:131'],
+    ['Give to the poor', 'Deuteronomy 15:11', 'Matthew 6:3-4', 'Quran 2:274'],
+    ['Love your neighbour', 'Leviticus 19:18', 'Matthew 22:39', 'Quran 4:36'],
+    ['Patience in suffering', 'Job 1:21', 'Romans 5:3-4', 'Quran 2:155-156'],
+    ['God sees every heart', '1 Samuel 16:7', 'Hebrews 4:13', 'Quran 50:16'],
+    ['Life after death', 'Daniel 12:2', 'John 11:25', 'Quran 2:28'],
+  ];
+  async function originalText(ref) {
+    const r = parseRef(ref); if (!r) return null;
+    const ed = corpusOf(r.code) === 'quran' ? 'HAFS' : bookGroup[r.code] === 'nt' ? 'BYZ' : 'WLC';
+    if (!trById[ed] || !has(ed, r.code)) return null;
+    const ch = (await loadBook(ed, r.code))[r.ch - 1] || [];
+    const t = (r.v1 ? ch.slice(r.v1 - 1, r.v2) : ch.slice(0, 1)).join(' ').trim();
+    const u = ed === 'WLC' ? heb(t) : t;
+    return u ? [u.length > 220 ? u.slice(0, 220).replace(/\s+\S*$/, '') + '…' : u, trById[ed].lang] : null;
+  }
+  function verseOfDay(day) {
+    const v = VOD[day % VOD.length], cols = [['jewish', 'Torah', v[1]], ['christian', 'Gospel', v[2]], ['muslim', 'Quran', v[3]]];
+    setTimeout(() => document.querySelectorAll('.vod [data-vq]').forEach(async el => {
+      const [en, orig] = await Promise.all([quoteText(el.dataset.vq).catch(() => null), originalText(el.dataset.vq).catch(() => null)]);
+      el.querySelector('.vod-en').textContent = en || '';
+      const o = el.querySelector('.vod-orig'); if (orig) { o.textContent = orig[0]; o.lang = orig[1]; o.dir = orig[1] === 'el' ? 'ltr' : 'rtl'; } else o.remove();
+    }), 0);
+    return '<section class="vod"><div class="vod-head"><span class="tag">Verse of the day</span><h2>' + esc(v[0]) + '</h2><p>The same theme in all three scriptures.</p></div><div class="vod-cols">' +
+      cols.map(([k, n, ref]) => '<a class="vod-col ' + k + '" href="' + refLink(ref) + '" data-vq="' + esc(ref) + '"><span class="vod-n">' + GLYPH[k] + ' ' + n + '</span><p class="vod-orig"><span class="shimmer"></span></p>' +
+        '<p class="vod-en"><span class="shimmer"></span><span class="shimmer short"></span></p><span class="vod-ref">' + esc(ref) + '</span></a>').join('') + '</div></section>';
+  }
+  const scriptBand = () => '<div class="script-band" aria-hidden="true"><span lang="he" dir="rtl">בְּרֵאשִׁית בָּרָא אֱלֹהִים</span><b>◆</b><span lang="el">Ἐν ἀρχῇ ἦν ὁ λόγος</span><b>◆</b><span lang="ar" dir="rtl">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</span></div>';
   function home() {
-    document.title = 'Contradiction · Christianity, Islam and Judaism, side by side';
-    const disputes = C.questions.filter(isDispute);
+    document.title = 'Contradiction AI · Christianity, Islam and Judaism, tested on the texts';
+    const disputes = C.questions.filter(isDispute), day = Math.floor(Date.now() / 864e5), qd = disputes[day % disputes.length];
+    const door = (k, slug, sub) => { const h = HUBS[slug]; return '<a class="door ' + h.key + '" href="#/faith/' + slug + '"><span class="door-art" aria-hidden="true"></span><span class="door-glyph">' + h.glyph + '</span><strong>' + h.name + '</strong><span>' + sub + '</span><em>Enter →</em></a>'; };
     app.innerHTML =
-      '<section class="hero"><p class="eyebrow">Christianity · Islam · Judaism</p><h1>Three faiths. One question. <em>Who do the texts back?</em></h1>' +
-      '<p class="lede">The arguments Christians, Muslims and Jews throw at each other, tested on the actual Bible, Quran, hadith and Talmud. Ask anything, or step into the arena.</p>' +
-      askBox('Ask anything…') +
-      '<div class="suggest">' + SUGGEST.map(s => '<a class="chip" href="#/ask/' + encodeURIComponent(s) + '">' + esc(s) + '</a>').join('') + '</div></section>' +
+      '<section class="hx"><div class="hx-ms" aria-hidden="true"><img src="brand/ms-christian.jpg" alt=""><img src="brand/ms-muslim.jpg" alt=""><img src="brand/ms-jewish.jpg" alt=""></div><p class="hx-eyebrow"><span>Christianity</span><b>◆</b><span>Islam</span><b>◆</b><span>Judaism</span></p>' +
+        '<h1>Three faiths.<br>One question.<br><em>Who do the texts back?</em></h1>' +
+        '<p class="hx-lede">Put any claim to the Bible, the Quran, the hadith and the Talmud, and get a straight answer, with the passages.</p>' +
+        askBox('Ask anything…') + (SR ? '<button class="talk-home" type="button" data-talk>' + MIC_SVG + ' Or talk to the AI out loud</button>' : '') +
+        '<div class="marquee" aria-label="Try a question"><div class="marquee-track">' + [...SUGGEST, ...SUGGEST].map(s => '<a class="chip" href="#/ask/' + encodeURIComponent(s) + '">' + esc(s) + '</a>').join('') + '</div></div></section>' +
+      '<section class="today"><a class="today-card qd" href="#/q/' + qd.slug + '"><span class="tag">Question of the day</span><strong>' + esc(qd.title) + '</strong><span>' + esc(qd.short) + '</span><em>See what each faith says →</em></a>' +
+        '<div class="today-card dd-card" id="arena-feature"><span class="tag">Debate of the day</span><strong>Loading…</strong></div></section>' +
+      verseOfDay(day) + scriptBand() +
+      botsBand() +
+      '<div class="section-head"><h2>Choose a faith</h2><a href="#/faiths">Compare all three →</a></div>' +
+      '<div class="doors">' + door('christian', 'christianity', 'Orthodox · Catholic · Protestant') + door('muslim', 'islam', 'Sunni · Shia') + door('jewish', 'judaism', 'Orthodox · Conservative · Reform') + '</div>' +
       '<section class="arena"><div class="arena-head"><span class="hp-eyebrow">The arena</span><h2>Where the faiths collide</h2><p>Real arguments from real debaters, tested against the texts. Every side gets the same standard.</p></div>' +
-        '<div id="arena-feature"></div><div class="arena-row"><a href="#/trainer" class="arena-card"><span class="arena-chars">' + charSvg('elias', 44) + charSvg('yusuf', 44) + charSvg('avraham', 44) + '</span><strong>Debate trainer</strong><span>Pick an opponent and argue. Get scored out of 10.</span></a>' +
-        '<a href="#/videos" class="arena-card"><span class="arena-ico">▶</span><strong>Recent debates</strong><span>The newest videos from Christian, Muslim and Jewish debaters.</span></a>' +
-        '<a href="#/debates" class="arena-card"><span class="arena-ico">⚔</span><strong>All ' + '<span id="deb-count">49</span> debates</strong><span>Every argument, both ways, with a verdict.</span></a></div></section>' +
-      '<div class="section-head"><h2>Explore</h2></div>' + exploreGrid() +
-      '<div class="section-head"><h2>The three faiths</h2><a href="#/faiths">Compare them →</a></div>' + faithCards() +
-      '<div class="section-head"><h2>Where they disagree</h2><a href="#/questions">See all</a></div>' +
-      '<div class="tile-row">' + disputes.map(disputeTile).join('') + '</div>' +
-      '<div class="section-head"><h2>Debates</h2><a href="#/debates">All debates</a></div><div class="tile-row" id="home-deb"></div>' +
-      '<div class="section-head"><h2>Explore by topic</h2><a href="#/topics">All ' + G.topics.length + ' topics</a></div>' +
-      '<div class="topic-grid">' + POPULAR.map(id => G.topics.find(t => t.id === id)).filter(Boolean).map(t => '<a href="#/t/' + t.id + '">' + esc(t.title) + '</a>').join('') + '</div>' +
-      '<div class="section-head"><h2>Read the texts</h2></div>' + readGrid();
+        '<div class="arena-row"><a href="#/debates" class="arena-card"><span class="arena-ico">⚔</span><strong><span id="deb-count">49</span> debates, judged</strong><span>Every argument, both ways, with a verdict.</span></a>' +
+        '<a href="#/debaters" class="arena-card"><span class="arena-ico">🎙</span><strong>The debaters</strong><span>Wood, Shamoun, Hijab, Ally, Singer and more: their channels and arguments.</span></a>' +
+        '<a href="#/videos" class="arena-card"><span class="arena-ico">▶</span><strong>Watch recent debates</strong><span>The newest videos, with the AI\'s take.</span></a>' +
+        '<a href="#/trainer" class="arena-card"><span class="arena-chars">' + charSvg('elias', 40) + charSvg('yusuf', 40) + charSvg('avraham', 40) + '</span><strong>Debate trainer</strong><span>Argue against an AI opponent. Scored out of 10.</span></a></div></section>' +
+      '<section class="hardband"><div><span class="tag">No softening</span><h2>The hard questions</h2><p>Women, slaves and captives, apostasy, holy war, child marriage, harsh punishments: the texts critics quote, in full, for all three faiths.</p>' +
+        '<a class="btn" href="#/hard">Read the hard questions →</a></div><ul>' + (HQ ? HQ.topics : []).map(t => '<li><a href="#/hard/' + t.id + '">' + esc(t.title) + '</a></li>').join('') + '</ul></section>' +
+      '<section class="quizband"><div><span class="tag">Test yourself</span><h2>How well do you know them?</h2><p>Easy, intermediate or hard. 10, 20 or 30 questions, never the same twice.</p></div><div class="qb-row">' +
+        [['christianity', 'christian', 'Christianity'], ['islam', 'muslim', 'Islam'], ['judaism', 'jewish', 'Judaism'], ['all', 'mixed', 'All three']].map(([id, k, n]) => '<a class="qb ' + k + '" href="#/quiz/' + id + '"><span>' + (GLYPH[k] || '?') + '</span>' + n + '</a>').join('') + '</div></section>' +
+      factCard() + scriptBand() +
+      '<div class="section-head"><h2>Go deeper</h2></div><div class="tools-strip">' + [['#/parallel', 'Compare editions', 'One verse in every translation and the original'], ...EXPLORE.filter(e => !/debate|Shamoun/i.test(e[1]))].map(([h, t, d]) => '<a href="' + h + '"><strong>' + t + '</strong><span>' + d + '</span></a>').join('') + '</div>' +
+      '<div class="section-head"><h2>Read the texts</h2><a href="#/search">Search everything →</a></div>' + readGrid();
     bindAsk();
     loadDebates().then(d => {
       const f = document.getElementById('arena-feature'), n = document.getElementById('deb-count');
       if (n) n.textContent = d.arguments.length;
-      if (f && d.arguments.length) { const day = Math.floor(Date.now() / 864e5), a = d.arguments[day % d.arguments.length], dir = DIR[a.direction] || ['', '', ''];
-        f.innerHTML = '<a class="feature" href="#/d/' + a.id + '"><span class="hp-eyebrow">Debate of the day · ' + esc(dir[0]) + '</span><strong>' + esc(a.title) + '</strong><span class="feature-arg">' + esc(a.argument.slice(0, 220)) + '…</span>' +
-          '<span class="vs"><i class="dot ' + dir[1] + '"></i><span class="small">vs</span><i class="dot ' + dir[2] + '"></i>' + (a.verdict ? '<span class="verdict v-' + a.verdict + '">' + VERDICT[a.verdict] + '</span>' : '') + '<span class="small">Read the verdict →</span></span></a>'; }
-      const el = document.getElementById('home-deb'); if (el) el.innerHTML = d.arguments.length ? mixDirs(d.arguments).slice(0, 8).map(debTile).join('') : '<p class="muted small">Coming soon.</p>'; });
+      if (f && d.arguments.length) { const a = d.arguments[day % d.arguments.length], dir = DIR[a.direction] || ['', '', ''];
+        f.outerHTML = '<a class="today-card dd-card" href="#/d/' + a.id + '"><span class="tag">Debate of the day · ' + esc(dir[0]) + '</span><strong>' + esc(a.title) + '</strong>' +
+          '<span class="vs"><i class="dot ' + dir[1] + '"></i><span class="small">vs</span><i class="dot ' + dir[2] + '"></i>' + (a.verdict ? '<span class="verdict v-' + a.verdict + '">' + VERDICT[a.verdict] + '</span>' : '') + '</span><em>Read the verdict →</em></a>'; }
+    });
   }
   const questionCards = qs => '<ul class="cards">' + qs.map(q =>
     '<li><a href="#/q/' + q.slug + '"><strong>' + esc(q.title) + '</strong><span>' + esc(q.short) + '</span></a></li>').join('') + '</ul>';
@@ -233,15 +420,384 @@
     if (f) { f.addEventListener('submit', e => { e.preventDefault(); location.hash = '#/search/' + encodeURIComponent(f.q.value.trim()); }); attachSuggest(f.q); }
   }
 
+  /* ---------- quizzes: choose a faith, a level and a length; questions never repeat until the bank is used up ---------- */
+  let QZ = null, QB = null;
+  const loadQuiz = () => QZ ? Promise.resolve(QZ) : getJSON('content/quiz.json').then(d => (QZ = d)).catch(() => (QZ = { quizzes: [], facts: [] }));
+  const loadBank = () => QB ? Promise.resolve(QB) : getJSON('content/quizbank.json').then(d => (QB = d.questions || [])).catch(() => (QB = []));
+  const QFAITH = { christianity: 'christian', islam: 'muslim', judaism: 'jewish', all: 'all' };
+  const QLEVEL = { easy: 'Easy', intermediate: 'Intermediate', hard: 'Hard', mixed: 'Mixed' };
+  const rnd = n => Math.floor(Math.random() * n);
+  const shuffle = l => { l = l.slice(); for (let k = l.length - 1; k > 0; k--) { const m = rnd(k + 1); [l[k], l[m]] = [l[m], l[k]]; } return l; };
+  const pickN = (l, n, not) => shuffle(l.filter(x => x !== not)).slice(0, n);
+  const seenSet = () => { try { return new Set(JSON.parse(store.get('qz-seen') || '[]')); } catch (e) { return new Set(); } };
+  const remember = ids => { const s = [...seenSet(), ...ids]; store.set('qz-seen', JSON.stringify(s.slice(-3000))); };
+  const makeQ = (id, faith, level, q, right, wrongs, ref, why) => { const opts = shuffle([right, ...wrongs]); return { id, faith, level, q, options: opts, a: opts.indexOf(right), ref, why }; };
+  const quoteOf = t => '“' + t.replace(/\s+/g, ' ').trim() + '”';
+  const booksOf = g => M.books.filter(b => b.group === g).map(b => b.code);
+  async function verseFrom(tr, code, minLen = 50, maxLen = 230) {
+    const bk = await loadBook(tr, code); for (let k = 0; k < 25; k++) { const c = rnd(bk.length), ch = bk[c] || [], v = rnd(ch.length), t = ch[v] || '';
+      if (t.length >= minLen && t.length <= maxLen) return { c: c + 1, v: v + 1, t }; } return null;
+  }
+  const FAMOUS = {
+    christian: ['John 3:16', 'Genesis 1:1', 'Psalm 23:1', 'Matthew 5:9', 'John 11:35', 'Exodus 20:13', 'Romans 3:23', 'John 14:6', 'Matthew 22:39', '1 Corinthians 13:4', 'Philippians 4:13', 'Proverbs 3:5', 'Matthew 28:19', 'Luke 2:7', 'Revelation 21:4', 'Isaiah 53:5', 'Ecclesiastes 3:1', 'Micah 6:8'],
+    jewish: ['Genesis 1:1', 'Exodus 20:13', 'Deuteronomy 6:4', 'Leviticus 19:18', 'Exodus 3:14', 'Numbers 6:24', 'Genesis 22:2', 'Exodus 20:8', 'Deuteronomy 6:5', 'Genesis 12:1', 'Leviticus 11:7', 'Exodus 21:24'],
+    surahs: [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 14, 17, 18, 19, 20, 21, 24, 25, 31, 33, 36, 47, 48, 49, 55, 56, 62, 67, 71, 73, 87, 93, 96, 97, 103, 108, 109, 110, 112, 113, 114]
+  };
+  // Generators: each returns a question built from the texts themselves.
+  const GEN = {
+    christian: [
+      async lvl => { // easy: which scripture is this verse from
+        if (lvl !== 'easy') return null;
+        const src = [['ot', 'The Old Testament'], ['nt', 'The New Testament'], ['q', 'The Quran']][rnd(3)];
+        const code = src[0] === 'q' ? 'Q' + (1 + rnd(114)) : (l => l[rnd(l.length)])(booksOf(src[0]).filter(b => has('WEB', b)));
+        const x = await verseFrom(src[0] === 'q' ? 'PICK' : 'WEB', code, 60, 200); if (!x) return null;
+        const ref = src[0] === 'q' ? 'Quran ' + code.slice(1) + ':' + x.v : bookName[code] + ' ' + x.c + ':' + x.v;
+        return makeQ('g:sc:' + ref, 'christian', 'easy', 'Which scripture is this verse from? ' + quoteOf(x.t), src[1], ['The Old Testament', 'The New Testament', 'The Quran', 'The Talmud'].filter(s => s !== src[1]).slice(0, 3), ref, 'It is ' + ref + '.');
+      },
+      async lvl => { // which book is this verse from
+        let code, c, v, t;
+        if (lvl === 'easy') { const r = parseRef(FAMOUS.christian[rnd(FAMOUS.christian.length)]); code = r.code; c = r.ch; v = r.v1; t = (await loadBook('WEB', code))[c - 1][v - 1]; }
+        else { const pool = lvl === 'hard' ? booksOf('ot').concat(booksOf('nt')) : ['GEN', 'EXO', 'PSA', 'PRO', 'ISA', 'MAT', 'MAR', 'LUK', 'JOH', 'ACT', 'ROM', '1CO', 'REV']; code = pool[rnd(pool.length)]; const x = await verseFrom('WEB', code); if (!x) return null; ({ c, v, t } = x); }
+        const grp = bookGroup[code], same = booksOf(grp).filter(b => has('WEB', b));
+        const wrong = pickN(lvl === 'hard' ? same : booksOf('ot').concat(booksOf('nt')).filter(b => has('WEB', b)), 3, code).map(b => bookName[b]);
+        return makeQ('g:bk:' + code + c + ':' + v, 'christian', lvl, 'Which book of the Bible is this verse from? ' + quoteOf(t), bookName[code], wrong, bookName[code] + ' ' + c + ':' + v, 'It is ' + bookName[code] + ' ' + c + ':' + v + '.');
+      },
+      async lvl => { // which Gospel says this
+        if (lvl === 'easy') return null;
+        const g = ['MAT', 'MAR', 'LUK', 'JOH'], code = g[rnd(4)], x = await verseFrom('WEB', code, 60, 200); if (!x) return null;
+        return makeQ('g:gos:' + code + x.c + ':' + x.v, 'christian', lvl, 'Which Gospel has this verse? ' + quoteOf(x.t), bookName[code], g.filter(b => b !== code).map(b => bookName[b]), bookName[code] + ' ' + x.c + ':' + x.v, 'It is ' + bookName[code] + ' ' + x.c + ':' + x.v + '.');
+      },
+      async lvl => { // which book comes next
+        const grp = rnd(2) ? 'nt' : 'ot', l = booksOf(grp).filter(b => has('WEB', b)), k = rnd(l.length - 1), next = l[k + 1];
+        if (lvl === 'easy' && k > 6 && grp === 'ot') return null;
+        return makeQ('g:nx:' + l[k], 'christian', lvl, 'In the Protestant Bible, which book comes right after ' + bookName[l[k]] + '?', bookName[next], pickN(l, 3, next).filter(b => b !== l[k]).slice(0, 3).map(b => bookName[b]), '', bookName[l[k]] + ' is followed by ' + bookName[next] + '.');
+      },
+      async lvl => { // how many chapters
+        if (lvl !== 'hard') return null;
+        const l = booksOf('ot').concat(booksOf('nt')).filter(b => has('WEB', b) && trById.WEB.chapters[b] > 3), code = l[rnd(l.length)], n = trById.WEB.chapters[code];
+        const wrong = shuffle([n - 2, n - 1, n + 1, n + 2, n + 3, n - 3].filter(x => x > 0 && x !== n)).slice(0, 3).map(String);
+        return makeQ('g:ch:' + code, 'christian', 'hard', 'How many chapters does ' + bookName[code] + ' have?', String(n), wrong, '', bookName[code] + ' has ' + n + ' chapters.');
+      }
+    ],
+    muslim: [
+      async lvl => { // what is surah N called
+        const n = lvl === 'easy' ? FAMOUS.surahs[rnd(FAMOUS.surahs.length)] : 1 + rnd(114), name = bookName['Q' + n].replace(/^\d+\.\s*/, '');
+        const wrong = pickN(Array.from({ length: 114 }, (_, k) => k + 1), 3, n).map(k => bookName['Q' + k].replace(/^\d+\.\s*/, ''));
+        return makeQ('g:sn:' + n, 'muslim', lvl, 'What is surah ' + n + ' of the Quran called?', name, wrong, 'Quran ' + n + ':1', 'Surah ' + n + ' is ' + name + '.');
+      },
+      async lvl => { // easy: which well-known short surah is this verse from
+        if (lvl !== 'easy') return null;
+        const pool = [1, 36, 55, 67, 78, 87, 93, 94, 95, 96, 97, 99, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114], n = pool[rnd(pool.length)];
+        const vs = (await loadBook('PICK', 'Q' + n))[0], v = rnd(vs.length), t = vs[v]; if (!t || t.length < 25) return null;
+        const nm = k => bookName['Q' + k];
+        return makeQ('g:se:' + n + ':' + (v + 1), 'muslim', 'easy', 'Which surah is this verse from? ' + quoteOf(t), nm(n), pickN(pool, 3, n).map(nm), 'Quran ' + n + ':' + (v + 1), 'It is Quran ' + n + ':' + (v + 1) + ', in ' + nm(n).replace(/^\d+\.\s*/, '') + '.');
+      },
+      async lvl => { // which surah is this verse from
+        if (lvl === 'easy') return null;
+        const n = lvl === 'intermediate' ? FAMOUS.surahs[rnd(FAMOUS.surahs.length)] : 1 + rnd(114), x = await verseFrom('PICK', 'Q' + n, 50, 220); if (!x) return null;
+        const nm = k => bookName['Q' + k];
+        return makeQ('g:sv:' + n + ':' + x.v, 'muslim', lvl, 'Which surah is this verse from? ' + quoteOf(x.t), nm(n), pickN(Array.from({ length: 114 }, (_, k) => k + 1), 3, n).map(nm), 'Quran ' + n + ':' + x.v, 'It is Quran ' + n + ':' + x.v + ', in ' + nm(n).replace(/^\d+\.\s*/, '') + '.');
+      },
+      async lvl => { // which number is surah X
+        if (lvl === 'easy') return null;
+        const n = lvl === 'intermediate' ? FAMOUS.surahs[rnd(FAMOUS.surahs.length)] : 1 + rnd(114), name = bookName['Q' + n].replace(/^\d+\.\s*/, '');
+        const wrong = shuffle([n - 3, n - 2, n - 1, n + 1, n + 2, n + 3].filter(k => k > 0 && k <= 114)).slice(0, 3).map(String);
+        return makeQ('g:sx:' + n, 'muslim', lvl, 'Which number is the surah ' + name + '?', String(n), wrong, 'Quran ' + n + ':1', name + ' is surah ' + n + '.');
+      },
+      async lvl => { // how many verses
+        if (lvl !== 'hard') return null;
+        const n = 1 + rnd(114), vs = (await loadBook('PICK', 'Q' + n))[0].length, name = bookName['Q' + n].replace(/^\d+\.\s*/, '');
+        const wrong = shuffle([vs - 3, vs - 2, vs - 1, vs + 1, vs + 2, vs + 4].filter(k => k > 2 && k !== vs)).slice(0, 3).map(String);
+        return makeQ('g:sc:' + n, 'muslim', 'hard', 'How many verses does surah ' + name + ' (' + n + ') have?', String(vs), wrong, 'Quran ' + n + ':1', name + ' has ' + vs + ' verses.');
+      }
+    ],
+    jewish: [
+      async lvl => { // easy: which scripture is this verse from
+        if (lvl !== 'easy') return null;
+        const k = rnd(4), src = k < 2 ? ['JPS', ['GEN', 'EXO', 'LEV', 'NUM', 'DEU'][rnd(5)], 'The Torah'] : k === 2 ? ['WEB', ['MAT', 'MAR', 'LUK', 'JOH'][rnd(4)], 'The Gospels'] : ['PICK', 'Q' + (1 + rnd(114)), 'The Quran'];
+        const x = await verseFrom(src[0], src[1], 60, 200); if (!x) return null;
+        const ref = src[0] === 'PICK' ? 'Quran ' + src[1].slice(1) + ':' + x.v : bookName[src[1]] + ' ' + x.c + ':' + x.v;
+        return makeQ('g:sj:' + ref, 'jewish', 'easy', 'Which scripture is this verse from? ' + quoteOf(x.t), src[2], ['The Torah', 'The Gospels', 'The Quran', 'The Book of Psalms'].filter(s => s !== src[2]).slice(0, 3), ref, 'It is ' + ref + '.');
+      },
+      async lvl => { // which book of the Torah
+        const five = ['GEN', 'EXO', 'LEV', 'NUM', 'DEU'];
+        let code, c, v, t;
+        if (lvl === 'easy') { const r = parseRef(FAMOUS.jewish[rnd(FAMOUS.jewish.length)]); code = r.code; c = r.ch; v = r.v1; t = (await loadBook('JPS', code))[c - 1][v - 1]; }
+        else { code = five[rnd(5)]; const x = await verseFrom('JPS', code); if (!x) return null; ({ c, v, t } = x); }
+        return makeQ('g:tb:' + code + c + ':' + v, 'jewish', lvl, 'Which book of the Torah is this verse from? ' + quoteOf(t), bookName[code], pickN(five, 3, code).map(b => bookName[b]), bookName[code] + ' ' + c + ':' + v, 'It is ' + bookName[code] + ' ' + c + ':' + v + ' (JPS 1917).');
+      },
+      async lvl => { // which part of the Tanakh
+        const parts = TORAH.jewish.parts, p = rnd(parts.length), l = parts[p][1], code = l[rnd(l.length)], names = ['Torah (the Law)', 'Nevi’im (the Prophets)', 'Ketuvim (the Writings)'];
+        if (lvl === 'easy' && !['GEN', 'EXO', 'DEU', 'ISA', 'PSA', 'JON', 'DAN', 'RUT', 'EST', 'JOB'].includes(code)) return null;
+        return makeQ('g:tp:' + code, 'jewish', lvl, 'In the Jewish Bible (Tanakh), which section is ' + bookName[code] + ' in?', names[p], names.filter((_, k) => k !== p).concat('It is not in the Tanakh'), '', 'The Tanakh is Torah, Nevi’im and Ketuvim; ' + bookName[code] + ' is in ' + names[p] + '.');
+      },
+      async lvl => { // which verse in the Prophets/Writings
+        if (lvl !== 'hard') return null;
+        const pool = ['ISA', 'JER', 'EZE', 'PSA', 'PRO', 'JOB', 'DAN', 'AMO', 'JON', 'RUT', 'ECC', 'LAM'].filter(b => has('JPS', b)), code = pool[rnd(pool.length)], x = await verseFrom('JPS', code); if (!x) return null;
+        return makeQ('g:tv:' + code + x.c + ':' + x.v, 'jewish', 'hard', 'Which book of the Hebrew Bible is this verse from? ' + quoteOf(x.t), bookName[code], pickN(pool, 3, code).map(b => bookName[b]), bookName[code] + ' ' + x.c + ':' + x.v, 'It is ' + bookName[code] + ' ' + x.c + ':' + x.v + ' (JPS 1917).');
+      }
+    ]
+  };
+  async function buildQuiz(faith, level, n) {
+    const [qz, bank] = await Promise.all([loadQuiz(), loadBank()]);
+    const fs = faith === 'all' ? ['christian', 'muslim', 'jewish'] : [faith];
+    const lvOk = q => level === 'mixed' || q.level === level;
+    const hand = bank.concat(qz.quizzes.flatMap(z => z.questions.map((q, k) => Object.assign({ id: 'qz:' + z.id + ':' + k, faith: z.faith || 'all', level: z.faith ? 'easy' : 'intermediate' }, q))))
+      .filter(q => (fs.includes(q.faith) || (faith === 'all' && q.faith === 'all')) && lvOk(q));
+    let seen = seenSet(), fresh = shuffle(hand.filter(q => !seen.has(q.id)));
+    const out = fresh.splice(0, Math.ceil(n * .4)), ids = new Set(out.map(q => q.id));
+    for (let tries = 0; out.length < n && tries < n * 25; tries++) {
+      const f = fs[rnd(fs.length)], g = GEN[f][rnd(GEN[f].length)], lv = level === 'mixed' ? ['easy', 'intermediate', 'hard'][rnd(3)] : level;
+      const q = await g(lv).catch(() => null);
+      if (!q || ids.has(q.id) || seen.has(q.id) || new Set(q.options).size < 4 || (level !== 'mixed' && q.level !== level)) continue;
+      ids.add(q.id); out.push(q);
+    }
+    while (out.length < n && fresh.length) { const q = fresh.shift(); ids.add(q.id); out.push(q); }
+    if (out.length < n) {   // everything here has been seen: start this bank over
+      const hid = new Set(hand.map(q => q.id)); store.set('qz-seen', JSON.stringify([...seen].filter(x => !hid.has(x))));
+      shuffle(hand.filter(q => !ids.has(q.id))).slice(0, n - out.length).forEach(q => { ids.add(q.id); out.push(q); });
+    }
+    return shuffle(out).slice(0, n);
+  }
+  async function quiz(fa, lv, cnt) {
+    const rid = renderId; await Promise.all([loadQuiz(), loadBank()]);
+    if (rid !== renderId) return;
+    const faith = QFAITH[fa] ? fa : null;
+    if (!faith || !QLEVEL[lv] || ![10, 20, 30].includes(+cnt)) {
+      document.title = 'Quiz · Contradiction AI';
+      let f = faith || store.get('qz-f') || 'all', l = store.get('qz-l') || 'mixed', c = +(store.get('qz-c') || 10);
+      const opt = (name, val, label, cur) => '<button type="button" class="qopt' + (val === cur ? ' on' : '') + '" data-' + name + '="' + val + '">' + label + '</button>';
+      const draw = () => { app.querySelector('.qz-setup').innerHTML =
+        '<h3>Faith</h3><div class="qrow">' + [['christianity', '✝ Christianity'], ['islam', '☪ Islam'], ['judaism', '✡ Judaism'], ['all', '✦ All three']].map(x => opt('f', x[0], x[1], f)).join('') + '</div>' +
+        '<h3>Level</h3><div class="qrow">' + Object.entries(QLEVEL).map(x => opt('l', x[0], x[1], l)).join('') + '</div>' +
+        '<h3>Questions</h3><div class="qrow">' + [10, 20, 30].map(x => opt('c', x, x, c)).join('') + '</div>' +
+        '<a class="btn brand qz-start" href="#/quiz/' + f + '/' + l + '/' + c + '">Start the quiz →</a>';
+        app.querySelectorAll('.qopt').forEach(b => b.addEventListener('click', () => { if (b.dataset.f) f = b.dataset.f; if (b.dataset.l) l = b.dataset.l; if (b.dataset.c) c = +b.dataset.c;
+          store.set('qz-f', f); store.set('qz-l', l); store.set('qz-c', c); draw(); })); };
+      app.innerHTML = hero('quiz', 'How well do you know them?', 'Choose a faith, a level and how many questions. Questions come from a large bank and straight from the scriptures, and you will not see the same one twice until you have been through them all.') +
+        '<section class="qz-setup"></section>';
+      draw();
+      return;
+    }
+    const n = +cnt, F = QFAITH[faith];
+    document.title = 'Quiz · Contradiction AI';
+    if (F !== 'all') setFaithTheme(F);
+    app.innerHTML = '<div class="skel"><span class="shimmer sk-h"></span><span class="shimmer"></span><span class="shimmer short"></span></div>';
+    const qs = await buildQuiz(F, lv, n);
+    if (rid !== renderId) return;
+    const key = faith + '-' + lv + '-' + n, title = (faith === 'all' ? 'All three faiths' : { christianity: 'Christianity', islam: 'Islam', judaism: 'Judaism' }[faith]) + ' · ' + QLEVEL[lv];
+    let i = 0, score = 0;
+    const draw = () => {
+      if (i >= qs.length) {
+        remember(qs.map(q => q.id));
+        const best = Math.max(score, +(store.get('quiz-' + key) || 0)); store.set('quiz-' + key, best);
+        const pct = score / qs.length, msg = pct === 1 ? 'Perfect score.' : pct >= .7 ? 'Very good.' : pct >= .4 ? 'Not bad. Read on and try again.' : 'Plenty to discover.';
+        app.innerHTML = '<p class="crumbs"><a href="#/quiz">Quiz</a></p><section class="qz-done"><span class="qz-score">' + score + '<small>/' + qs.length + '</small></span><h1>' + msg + '</h1><p class="muted">' + esc(title) + ' · best ' + best + '/' + qs.length + '</p>' +
+          '<div class="hp-actions"><a class="btn brand" href="javascript:void 0" data-again>New questions</a><a class="btn" href="#/quiz">Change quiz</a>' +
+          shareBtn('I scored ' + score + '/' + qs.length + ' on the ' + title + ' quiz', location.origin + location.pathname + '#/quiz/' + faith + '/' + lv + '/' + n) + '</div></section>';
+        app.querySelector('[data-again]').addEventListener('click', () => route());
+        return;
+      }
+      const q = qs[i]; remember([q.id]);
+      app.innerHTML = '<p class="crumbs"><a href="#/quiz">Quiz</a> › ' + esc(title) + '</p><div class="qz-bar"><i style="width:' + (i / qs.length * 100) + '%"></i></div>' +
+        '<p class="qz-n">Question ' + (i + 1) + ' of ' + qs.length + ' · score ' + score + ' <span class="qz-lv ' + q.level + '">' + (QLEVEL[q.level] || '') + '</span></p><h1 class="qz-q">' + esc(q.q) + '</h1>' +
+        '<div class="qz-opts">' + q.options.map((o, k) => '<button type="button" data-k="' + k + '">' + esc(o) + '</button>').join('') + '</div><div class="qz-why" hidden></div>';
+      app.querySelectorAll('.qz-opts button').forEach(b => b.addEventListener('click', () => {
+        if (app.querySelector('.qz-opts.answered')) return;
+        const k = +b.dataset.k, ok = k === q.a; if (ok) score++;
+        app.querySelector('.qz-opts').classList.add('answered');
+        app.querySelectorAll('.qz-opts button').forEach(x => { if (+x.dataset.k === q.a) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
+        const w = app.querySelector('.qz-why'); w.hidden = false;
+        w.innerHTML = '<strong>' + (ok ? '✓ Correct.' : '✗ Not quite.') + '</strong> ' + esc(q.why || '') + (q.ref ? ' <span class="ref">' + rich(q.ref) + '</span>' : '') +
+          '<p><button class="btn brand" type="button" data-next>' + (i + 1 < qs.length ? 'Next question →' : 'See your score') + '</button></p>';
+        w.querySelector('[data-next]').addEventListener('click', () => { i++; draw(); window.scrollTo(0, 0); });
+      }));
+    };
+    draw();
+  }
+  const factCard = () => { if (!QZ || !QZ.facts.length) return ''; const f = QZ.facts[Math.floor(Math.random() * QZ.facts.length)];
+    return '<aside class="fact"><span class="tag">Did you know?</span><p>' + esc(f.t) + '</p><span class="ref">' + rich(f.ref) + '</span></aside>'; };
+
+  /* ---------- compare: one passage in every edition ---------- */
+  function parallel(ref) {
+    ref = (ref || '').trim();
+    document.title = (ref ? ref + ' in every edition' : 'Compare editions') + ' · Contradiction AI';
+    const r = ref && parseRef(ref);
+    app.innerHTML = hero('compare', 'Compare every edition', 'One passage in every translation on the site, with the original Hebrew, Greek or Arabic.', '<form class="cmp-form"><input name="r" value="' + esc(ref) + '" placeholder="e.g. Isaiah 7:14, John 1:1, Quran 4:157" aria-label="Passage"><button class="btn">Compare</button></form>') +
+      (r ? '<div class="par-list"></div>' : '<div class="chips">' + ['Isaiah 7:14', 'Psalm 22:16', 'John 1:1', 'Genesis 1:26', 'Quran 4:157', 'Quran 4:34', 'Deuteronomy 18:18', 'Isaiah 53:5'].map(x => '<a class="chip" href="#/parallel/' + encodeURIComponent(x) + '">' + x + '</a>').join('') + '</div>');
+    app.querySelector('.cmp-form').addEventListener('submit', e => { e.preventDefault(); const v = e.target.r.value.trim(); if (v) location.hash = '#/parallel/' + encodeURIComponent(v); });
+    if (!r) return;
+    const rid = renderId, eds = M.translations.filter(t => has(t.id, r.code));
+    if (r.v1 && r.v2 - r.v1 > 9) r.v2 = r.v1 + 9;
+    Promise.all(eds.map(t => loadBook(t.id, r.code).then(b => [t, b]).catch(() => [t, null]))).then(rows => {
+      if (rid !== renderId) return;
+      const html = rows.map(([t, b]) => { const ch = b && b[r.ch - 1]; if (!ch) return '';
+        const txt = (r.v1 ? ch.slice(r.v1 - 1, r.v2) : ch.slice(0, 3)).map((v, k) => v ? '<sup>' + ((r.v1 || 1) + k) + '</sup>' + esc(t.lang === 'he' ? heb(v) : v) : '').join(' ');
+        const orig = t.lang !== 'en';
+        return '<div class="par' + (orig ? ' orig' : '') + '"><div class="par-h"><strong>' + esc(t.name) + '</strong><span class="muted small">' + esc(t.tradition || '') + '</span></div><p lang="' + t.lang + '"' + (RTL[t.lang] ? ' dir="rtl"' : '') + '>' + txt + '</p></div>'; }).join('');
+      app.querySelector('.par-list').innerHTML = html || '<p class="muted">No edition on the site has that passage.</p>';
+    });
+  }
+
+  // A YouTube video that only loads from YouTube when the reader presses play.
+  const ytBox = (id, title) => '<button type="button" class="yt yt-lazy" data-yt="' + esc(id) + '" aria-label="Play: ' + esc(title) + '"><img loading="lazy" src="https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg" alt=""><span class="yt-play">▶</span></button>';
+  document.addEventListener('click', e => { const b = e.target.closest('.yt-lazy'); if (!b) return;
+    const f = document.createElement('div'); f.className = 'yt'; f.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(b.dataset.yt) + '?autoplay=1" title="Video" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>'; b.replaceWith(f); });
+  /* ---------- learn about your faith: the faith leaders ---------- */
+  function faithTalk() {
+    document.title = 'Learn about your faith · Contradiction AI';
+    const people = [['', '✦', 'Contradiction AI', 'All three faiths, side by side', 'all']].concat(Object.entries(CLERGY).map(([k, c]) => [k, GLYPH[c[0]], c[1], c[2], c[0]]));
+    app.innerHTML = hero('talkbot', 'Learn about your faith', 'Talk to a priest, an imam or a rabbi about your faith, your doubts and your questions. Speak out loud and hear them answer, or type. Each one answers from the teaching of his own tradition.', '', 'Our bots') +
+      '<div class="leaders">' + people.map(p => '<div class="leader ' + p[4] + '"><span class="ld-g" style="background:' + lookBg(p[0]) + '">' + symSvg(p[0], 30) + '</span><strong>' + esc(p[2]) + '</strong><small>' + esc(p[3]) + '</small>' +
+        '<div class="ld-act">' + (SR ? '<button type="button" class="btn brand" data-talk="' + p[0] + '" data-who-set>' + MIC_SVG + ' Talk</button>' : '') +
+        '<button type="button" class="btn" data-chat="' + p[0] + '">Type</button></div></div>').join('') + '</div>' +
+      '<p class="status">These are AI characters, not real clergy. They explain what each tradition teaches, from its texts. For confession, a ruling or a personal decision, speak to a real priest, imam or rabbi.</p>';
+    app.querySelectorAll('[data-chat]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.chat;
+      clergy = k; store.set('clergy', k); guide = k ? CLERGY[k][0] : 'all'; store.set('guide', guide); chatLog = []; location.hash = '#/ask'; }));
+  }
+  const botsBand = () => '<section class="bots"><div class="section-head"><h2>Our bots</h2></div><div class="bots-row">' +
+    '<a class="bot-card" href="#/ask"><span class="bc-i">💬</span><strong>Ask the AI</strong><span>Any question about the three faiths, answered from the texts.</span></a>' +
+    '<a class="bot-card" href="#/talk"><span class="bc-i">🎙</span><strong>Learn about your faith</strong><span>Talk out loud to a priest, an imam or a rabbi.</span></a>' +
+    '<a class="bot-card" href="#/trainer"><span class="bc-i">⚔</span><strong>Debate trainer</strong><span>Argue your side against an AI opponent and get scored.</span></a></div></section>';
+
+  /* ---------- sources and copyright ---------- */
+  async function sources() {
+    document.title = 'Sources and copyright · Contradiction AI';
+    const rid = renderId, lib = await loadLib(); if (rid !== renderId) return;
+    const kind = l => { l = (l || '').toLowerCase();
+      return /not been verified|not verified|must be cleared|unsettled|disputed/.test(l) ? 'review' : /by-nc|non-commercial|noncommercial/.test(l) ? 'nc' : /by-sa/.test(l) ? 'sa' : /cc-by|cc by/.test(l) ? 'by' : 'pd'; };
+    const K = { pd: 'Public domain or not under copyright', by: 'Creative Commons Attribution (CC BY)', sa: 'Creative Commons Attribution-ShareAlike (CC BY-SA)', nc: 'Creative Commons Non-Commercial (CC BY-NC)', review: 'Shared openly online; rights not yet confirmed with the translator' };
+    const count = {}; lib.forEach(w => { const k = kind(w.l); count[k] = (count[k] || 0) + 1; });
+    const FN = { christian: 'Christianity', islam: 'Islam', judaism: 'Judaism' };
+    app.innerHTML = hero('sources', 'Sources and copyright', 'Where every text on this site comes from, who translated it, and how to contact us about it.') +
+      '<h2>What this site is</h2><p>Contradiction AI is a free, non-commercial educational site. It has no advertising, sells nothing and charges nothing. It exists so that anyone can read what the Bible, the Quran, the hadith, the Talmud and the other texts of Christianity, Islam and Judaism actually say, and compare them.</p>' +
+      '<h2>How we credit the texts</h2><p>Every work names its author or translator and the source we took it from, at the foot of its pages in the <a href="#/lib">Library</a>, in the list below and on each scripture edition. The original-language texts (Hebrew, Greek, Latin and Arabic) are ancient and not under copyright. The English translations belong to their translators and publishers, and we credit them as such.</p>' +
+      '<ul class="src-sum">' + ['pd', 'by', 'sa', 'nc', 'review'].filter(k => count[k]).map(k => '<li><strong>' + count[k] + '</strong> ' + K[k] + '</li>').join('') + '</ul>' +
+      '<p class="small">Works under Creative Commons licences are used under the terms of those licences, with credit as required. The Non-Commercial licences (for example the Steinsaltz English Talmud and other texts from Sefaria) allow this site because it is not commercial.</p>' +
+      '<h2>If you own the rights to a text</h2><p>If you are a translator or publisher of a text on this site and you want it credited differently, linked to your own site, or taken down, <a href="#/contact?topic=copyright">contact us</a> with the name of the work and what you would like. We will reply and act on it promptly.</p>' +
+      '<h2>Scripture editions</h2><ul class="small">' + M.translations.map(t => '<li><strong>' + esc(t.name) + '</strong>: ' + esc(t.licence) + '</li>').join('') + '</ul>' +
+      '<h2>Every work in the library</h2>' + Object.entries(FN).map(([f, n]) => { const ws = lib.filter(w => w.f === f);
+        return '<details class="plain src-list"><summary>' + n + ' (' + ws.length + ' works)</summary><ul class="small">' + ws.map(w => '<li><a href="#/lib/' + w.id + '">' + esc(w.t) + '</a>' + (w.a ? ', ' + esc(w.a) : '') + '. <span class="muted">' + esc(w.l || '') + '</span></li>').join('') + '</ul></details>'; }).join('') +
+      '<h2>Images</h2><p class="small">The manuscript pages (Codex Sinaiticus, a folio of the Blue Quran in the Chester Beatty Library, and the Aleppo Codex) are public domain images from Wikimedia Commons.</p>' +
+      '<h2>AI answers</h2><p class="small">Answers from the AI guide are written by Anthropic\'s Claude from the texts on this site. They can contain mistakes; every answer links to its passages so you can check them, and you can <a href="#/contact?topic=mistake">report a mistake</a>.</p>';
+  }
+
+  /* ---------- contact ---------- */
+  const TOPICS = [['general', 'General question'], ['mistake', 'Report a mistake'], ['copyright', 'Copyright or credit for a text'], ['debater', 'Suggest a debater or topic'], ['press', 'Press or partnership']];
+  function contact(q) {
+    document.title = 'Contact us · Contradiction AI';
+    const pr = new URLSearchParams(q || ''), topic = pr.get('topic') || 'general', page = pr.get('page') || '';
+    const mail = (SITE_CFG.contactEmail || '').trim();
+    app.innerHTML = hero('contact', 'Contact us', 'Questions, corrections, ideas for debaters or topics: we read everything. If an answer on the site got something wrong, tell us which page and what the text actually says.') +
+      '<form class="contact-form">' +
+      '<label>What is it about?<select name="topic">' + TOPICS.map(t => '<option value="' + t[0] + '"' + (t[0] === topic ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select></label>' +
+      '<label>Your name <span class="muted small">(optional)</span><input name="name" autocomplete="name"></label>' +
+      '<label>Your email <span class="muted small">(so we can reply)</span><input name="email" type="email" autocomplete="email"></label>' +
+      (page ? '<label>Page<input name="page" value="' + esc(page) + '"></label>' : '') +
+      '<label>Message<textarea name="msg" rows="6" required placeholder="' + (topic === 'mistake' ? 'What is wrong, and what does the text actually say?' : 'Write your message…') + '"></textarea></label>' +
+      '<button class="btn brand" type="submit">Send</button><p class="contact-note muted small" hidden></p></form>' +
+      '<div class="contact-side"><h2>Other ways</h2><ul><li><a href="#/ask">Ask the AI</a> for anything about the three faiths.</li><li>See <a href="#/about">why we built Contradiction AI</a>.</li><li><a href="#/privacy">Privacy policy</a> · <a href="#/terms">Terms of use</a></li></ul></div>';
+    app.querySelector('.contact-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const f = e.target, note = app.querySelector('.contact-note');
+      const subject = '[Contradiction AI] ' + (TOPICS.find(t => t[0] === f.topic.value) || TOPICS[0])[1];
+      const body = f.msg.value + '\n\n' + (f.page && f.page.value ? 'Page: ' + f.page.value + '\n' : '') + (f.name.value ? 'Name: ' + f.name.value + '\n' : '') + (f.email.value ? 'Reply to: ' + f.email.value : '');
+      if (!mail) { note.hidden = false; note.textContent = 'Our contact email is being set up. Please check back soon; your message has not been sent.'; return; }
+      location.href = 'mailto:' + encodeURIComponent(mail) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      note.hidden = false; note.textContent = 'Your email app should open with the message ready to send.';
+    });
+  }
+  const reportLink = () => '<a class="report-link" href="#/contact?topic=mistake&page=' + encodeURIComponent(location.hash) + '">⚑ Report a mistake</a>';
+
+  /* ---------- the hard questions ---------- */
+  let HQ = null;
+  const loadHard = () => HQ ? Promise.resolve(HQ) : getJSON('content/hard.json').then(d => (HQ = d)).catch(() => (HQ = { topics: [] }));
+  async function hard(id) {
+    const rid = renderId, d = await loadHard();
+    if (rid !== renderId) return;
+    if (!id) {
+      document.title = 'The hard questions · Contradiction AI';
+      app.innerHTML = hero('hard', 'The hard questions', d.about) +
+        '<div class="hard-list">' + d.topics.map(t => '<a href="#/hard/' + t.id + '"><strong>' + esc(t.title) + '</strong><span>' + esc(t.short) + '</span>' +
+          '<span class="vs"><i class="dot muslim"></i><i class="dot jewish"></i><i class="dot christian"></i><em>' + Object.values(t.faiths).reduce((n, f) => n + f.texts.length, 0) + ' texts</em></span></a>').join('') + '</div>';
+      return;
+    }
+    const t = d.topics.find(x => x.id === id);
+    if (!t) return notFound();
+    document.title = t.title + ' · Contradiction AI';
+    const order = [['muslim', 'Islam'], ['jewish', 'Judaism'], ['christian', 'Christianity']];
+    app.innerHTML = hero('hard', t.title, t.short, '<div class="hp-actions"><a class="btn" href="#/ask/' + encodeURIComponent(t.ask) + '">Ask the AI about this</a><a class="btn ghost-w" href="#/hard">All hard questions</a></div>') +
+      '<div class="seg even hard-tabs">' + order.map(([k, n], i) => '<a href="javascript:void 0" data-f="' + k + '"' + (i ? '' : ' class="on"') + '>' + GLYPH[k] + ' ' + n + '</a>').join('') + '</div>' +
+      order.map(([k, n], i) => { const f = t.faiths[k]; if (!f) return '';
+        return '<section class="hard-faith ' + k + '" data-f="' + k + '"' + (i ? ' hidden' : '') + '><h2>' + GLYPH[k] + ' ' + n + ': the texts</h2><ol class="hard-texts">' +
+          f.texts.map(([ref, note]) => '<li><span class="ref">' + rich(ref) + '</span><p>' + esc(note) + '</p></li>').join('') + '</ol>' +
+          '<div class="hard-answer"><strong>How ' + (k === 'muslim' ? 'Muslims' : k === 'jewish' ? 'Jews' : 'Christians') + ' answer</strong><p>' + esc(f.answer) + '</p></div></section>'; }).join('') +
+      '<p class="status">Every reference links to the passage. Read them in full before you rely on them.</p>';
+    app.querySelectorAll('.hard-tabs a').forEach(b => b.addEventListener('click', () => {
+      app.querySelectorAll('.hard-tabs a').forEach(x => x.classList.toggle('on', x === b));
+      app.querySelectorAll('.hard-faith').forEach(s => { s.hidden = s.dataset.f !== b.dataset.f; });
+      setFaithTheme(b.dataset.f);
+    }));
+    setFaithTheme('muslim');
+  }
+
+  /* ---------- the debaters: their channels, their arguments here, their latest videos ---------- */
+  const personOf = ch => { const m = ch.name.match(/\(([^)]+)\)/); return m ? m[1] : ch.name; };
+  const slugOf = s => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  async function debaters(slug) {
+    const rid = renderId;
+    const [ch, vids, d] = await Promise.all([getJSON('content/channels.json').catch(() => ({ channels: [] })), getJSON('content/videos.json').catch(() => ({ videos: [] })), loadDebates()]);
+    if (rid !== renderId) return;
+    const list = ch.channels.filter(c => !/^(whatever|Modern-Day Debate|Premier Unbelievable\?)$/i.test(c.name)).map(c => {
+      const person = personOf(c), last = person.split(/\s+/).pop();
+      const args = d.arguments.filter(x => (x.by || []).concat(x.response_by || []).some(b => b.includes(person) || (last.length > 3 && b.includes(last) && b.includes(person.split(/\s+/)[0]))));
+      return { ...c, person, slug: slugOf(person), args, vids: vids.videos.filter(v => v.channel === c.name) };
+    });
+    const FN = { christian: 'Christian', muslim: 'Muslim', jewish: 'Jewish' };
+    if (!slug) {
+      document.title = 'The debaters · Contradiction AI';
+      app.innerHTML = hero('shamoun', 'The debaters', 'The people whose arguments the faiths trade: their channels, their latest videos, and every argument of theirs tested on this site.', '', 'Debaters') +
+        ['christian', 'muslim', 'jewish'].map(f => { const ps = list.filter(p => p.faith === f); return ps.length ? '<div class="section-head"><h2>' + GLYPH[f] + ' ' + FN[f] + ' debaters</h2></div><div class="debater-grid">' +
+          ps.map(p => '<a class="debater ' + f + '" href="#/debaters/' + p.slug + '"><span class="dav">' + esc(p.person.split(/\s+/).map(w => w[0]).join('').slice(0, 2)) + '</span><strong>' + esc(p.person) + '</strong><span class="muted small">' + esc(p.branch || '') + '</span>' +
+            '<span class="dcount">' + (p.args.length ? p.args.length + ' argument' + (p.args.length > 1 ? 's' : '') + ' tested · ' : '') + p.vids.length + ' recent video' + (p.vids.length === 1 ? '' : 's') + '</span></a>').join('') + '</div>' : ''; }).join('') +
+        '<p class="status">Have a debater to add? The list follows the channels the site tracks for recent videos. Descriptions quote debaters\' own published words and named sources. If you are a debater listed here and something is wrong, <a href="#/contact?topic=mistake&page=%23%2Fdebaters">tell us</a> and we will correct it.</p>';
+      return;
+    }
+    const p = list.find(x => x.slug === slug);
+    if (!p) return notFound();
+    if (/shamoun/.test(slug)) return shamoun();
+    document.title = p.person + ' · Contradiction AI';
+    setFaithTheme(p.faith);
+    app.innerHTML = hero('shamoun', p.person, p.note, '<div class="hp-actions"><a class="btn" href="https://www.youtube.com/channel/' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener">YouTube channel ↗</a>' +
+        '<a class="btn ghost-w" href="#/ask/' + encodeURIComponent('What are ' + p.person + "'s main arguments, and do they hold up against the texts?") + '">Ask the AI about his arguments</a></div>', FN[p.faith] + ' debater · ' + (p.branch || '')) +
+      (p.vids.length ? '<section class="deb-video"><div class="section-head"><h2>▶ Latest video</h2><a href="https://www.youtube.com/channel/' + encodeURIComponent(p.id) + '?sub_confirmation=1" target="_blank" rel="noopener">Subscribe on YouTube ↗</a></div>' + ytBox(p.vids[0].id, p.vids[0].title) + '<p class="small muted">' + esc(p.vids[0].title) + ' · ' + esc(p.vids[0].date || '') + '</p></section>' : '') +
+      (p.args.length ? '<div class="section-head"><h2>His arguments, tested</h2></div><div class="tile-row">' + p.args.map(debTile).join('') + '</div>' : '<p class="muted">None of his arguments has its own page here yet. Ask the AI above to test them.</p>') +
+      (p.vids.length ? '<div class="section-head"><h2>Latest videos</h2><a href="#/videos">All recent debates →</a></div><div class="vid-list">' + p.vids.slice(0, 8).map(v =>
+        '<a class="vid-mini" href="https://www.youtube.com/watch?v=' + encodeURIComponent(v.id) + '" target="_blank" rel="noopener"><img loading="lazy" src="https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/mqdefault.jpg" alt=""><span><strong>' + esc(v.title) + '</strong><span class="muted small">' + esc(v.date || '') + '</span></span></a>').join('') + '</div>' : '');
+  }
+
+  /* ---------- saved answers (kept in this browser only) ---------- */
+  function updateSavedBadge() { const n = savedList().length, el = document.querySelector('.saved-n'); if (el) { el.hidden = !n; el.textContent = n; } }
+  const savedList = () => { try { return JSON.parse(store.get('saved') || '[]'); } catch (e) { return []; } };
+  function saved() {
+    document.title = 'Saved · Contradiction AI';
+    const s = savedList();
+    app.innerHTML = '<h1>Saved</h1><p class="lede">Answers you saved. They are kept in this browser only.</p>' +
+      (s.length ? s.map((x, i) => '<details class="acc saved-item"' + (i ? '' : ' open') + '><summary><span class="n">' + (i + 1) + '</span>' + esc(x.q) + '</summary><div class="body"><p class="muted small">' + esc(new Date(x.at).toLocaleDateString()) +
+        ' · <a href="#/ask/' + encodeURIComponent(x.q) + '">Ask again</a> · <a href="javascript:void 0" data-del="' + i + '">Remove</a></p><div class="ai-text">' + x.html + '</div></div></details>').join('')
+        : '<p class="muted">Nothing saved yet. Tap the bookmark on any AI answer to keep it here.</p><p><a class="btn brand" href="#/ask">Ask a question</a></p>');
+    app.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { const l = savedList(); l.splice(+b.dataset.del, 1); store.set('saved', JSON.stringify(l)); saved(); updateSavedBadge(); }));
+  }
+
   function questions() {
-    document.title = 'Questions · Contradiction';
+    document.title = 'Questions · Contradiction AI';
     app.innerHTML = '<h1>Big questions</h1><p class="lede">Where the faiths disagree, with each side in its own words and the passages behind it.</p>' +
       '<div class="section-head"><h2>Where they disagree</h2></div>' + questionCards(C.questions.filter(isDispute)) +
       '<div class="section-head"><h2>Hard questions</h2></div>' + questionCards(C.questions.filter(q => !isDispute(q)));
   }
 
   function topics() {
-    document.title = 'Topics · Contradiction';
+    document.title = 'Topics · Contradiction AI';
     const sorted = [...G.topics].sort((a, b) => a.title.localeCompare(b.title));
     app.innerHTML = hero('explore', 'Explore', 'Every tool on the site, built on the texts themselves.') + exploreGrid() + '<h2>Topics</h2><p class="lede">Each topic shows what Christians, Muslims and Jews believe, and where it is in their texts.</p>' +
       '<div class="topic-grid">' + sorted.map(t => '<a href="#/t/' + t.id + '">' + esc(t.title) + '</a>').join('') + '</div>' +
@@ -252,7 +808,7 @@
   function topic(slug) {
     const t = C.topics.find(x => x.slug === slug);
     if (!t) return notFound();
-    document.title = t.title + ' · Contradiction';
+    document.title = t.title + ' · Contradiction AI';
     const qs = t.questions.map(s => C.questions.find(q => q.slug === s)).filter(Boolean);
     app.innerHTML = '<p class="crumbs"><a href="#/topics">Topics</a></p><h1>' + esc(t.title) + '</h1><p class="lede">' + esc(t.blurb) + '</p>' +
       '<div class="section-head"><h2>Questions</h2></div>' + questionCards(qs) +
@@ -264,14 +820,14 @@
   function question(slug) {
     const q = C.questions.find(x => x.slug === slug);
     if (!q) return notFound();
-    document.title = q.title + ' · Contradiction';
+    document.title = q.title + ' · Contradiction AI';
     const groups = ['all', 'christian', 'muslim', 'jewish', 'critics'].filter(g => g === 'all' ||
       q.sections.some(s => (VIEW_GROUP[s.view] || s.view) === g));
     if (!groups.includes(viewFilter) || lastQ !== slug) viewFilter = 'all';
     lastQ = slug;
     const shown = q.sections.filter(s => viewFilter === 'all' || s.view === 'overview' || (VIEW_GROUP[s.view] || s.view) === viewFilter);
     app.innerHTML = '<p class="crumbs"><a href="#/">Home</a> › <a href="#/questions">Questions</a></p>' +
-      '<h1>' + esc(q.title) + '</h1>' +
+      '<h1>' + esc(q.title) + ' ' + shareBtn(q.title, location.origin + location.pathname + 'q/' + q.slug + '/').replace('data-kind=""', 'data-kind="" data-lines="' + esc(JSON.stringify([['Short answer', q.short]])) + '"') + '</h1>' +
       (isDispute(q) ? '<p class="asked">The dispute: ' + esc(q.asked) + '</p>' : '<p class="asked">Asked as: “' + esc(q.asked) + '”</p>') +
       '<p class="lede">' + rich(q.short) + '</p>' +
       '<div class="chips" role="group" aria-label="Show views">' + groups.map(g =>
@@ -339,8 +895,9 @@
     const c = set[view];
     if (!c.eds.includes(t)) t = c.eds[0];
     setTr(t);
+    setFaithTheme(quran ? 'muslim' : torah ? 'jewish' : 'christian');
     const bibleT = CANONS[store.get('canon')] && CANONS[store.get('canon')].eds.includes(pref.bible) ? pref.bible : (CANONS[store.get('canon')] || CANONS.protestant).eds[0];
-    document.title = (quran ? 'The Quran' : torah ? 'The Torah' : c.name + ' Bible') + ' · Contradiction';
+    document.title = (quran ? 'The Quran' : torah ? 'The Torah' : c.name + ' Bible') + ' · Contradiction AI';
     let h = '<p class="crumbs">Read</p><div class="seg even">' +
       '<a href="#/books/' + bibleT + '/' + (store.get('canon') || 'protestant') + '"' + (!quran && !torah ? ' class="on"' : '') + '>Bible</a>' +
       '<a href="#/books/' + pref.quran + '/' + (store.get('branch') || 'sunni') + '"' + (quran ? ' class="on"' : '') + '>Quran</a>' +
@@ -372,6 +929,7 @@
 
   async function read(t, code, ch, vs) {
     if (!trById[t] || !bookName[code]) return notFound();
+    setFaithTheme(trById[t].corpus === 'quran' ? 'muslim' : (store.get('torah') === '1' && Object.values(TORAH).some(c => c.eds.includes(t))) ? 'jewish' : 'christian');
     let note = '';
     if (!has(t, code)) {  // e.g. the Septuagint has no New Testament
       note = '<p class="status">The ' + esc(trById[t].name) + ' does not include ' + esc(bookName[code]) + '. Showing the ' + esc(trById[trFor(code)].name) + ' instead.</p>';
@@ -382,7 +940,7 @@
     const n = trById[t].chapters[code], id = renderId, lang = trById[t].lang;
     const crumbs = '<div class="reader-bar"><p class="crumbs" style="margin:0;flex:1"><a href="#/books/' + t + '">' + (trById[t].corpus === 'quran' ? 'Quran' : 'Bible') + '</a> › <a href="#/read/' + t + '/' + code + '">' + esc(bookName[code]) + '</a></p>' + pickerBtn(t) + '</div>';
     if (!ch && n > 1) {
-      document.title = bookName[code] + ' · Contradiction';
+      document.title = bookName[code] + ' · Contradiction AI';
       app.innerHTML = crumbs + '<h1>' + esc(bookName[code]) + '</h1><ul class="chlist">' +
         Array.from({ length: n }, (_, i) => '<li><a href="#/read/' + t + '/' + code + '/' + (i + 1) + '">' + (i + 1) + '</a></li>').join('') + '</ul>';
       bindPicker();
@@ -395,13 +953,25 @@
     const head = esc(bookName[code]) + (n > 1 ? ' ' + ch : '');
     document.title = bookName[code] + (n > 1 ? ' ' + ch : '') + ' · ' + t;
     const link = c => '#/read/' + t + '/' + code + '/' + c;
-    app.innerHTML = crumbs + note + '<h1>' + head + '</h1>' +
+    // Previous and next: the next chapter, or on to the next book (or surah) at the end of one.
+    const order = trById[t].books.map(b => b[0]), bi = order.indexOf(code);
+    const nameOf = (c, k) => bookName[c] + (trById[t].chapters[c] > 1 ? ' ' + k : '');
+    const prevL = ch > 1 ? [link(ch - 1), nameOf(code, ch - 1)] : bi > 0 ? ['#/read/' + t + '/' + order[bi - 1] + '/' + trById[t].chapters[order[bi - 1]], nameOf(order[bi - 1], trById[t].chapters[order[bi - 1]])] : null;
+    const nextL = ch < n ? [link(ch + 1), nameOf(code, ch + 1)] : bi >= 0 && bi < order.length - 1 ? ['#/read/' + t + '/' + order[bi + 1] + '/1', nameOf(order[bi + 1], 1)] : null;
+    const pager = '<div class="pager">' + (prevL ? '<a class="btn ghost" href="' + prevL[0] + '">← ' + esc(prevL[1]) + '</a>' : '<span></span>') +
+      (nextL ? '<a class="btn brand" href="' + nextL[0] + '">' + esc(nextL[1]) + ' →</a>' : '') + '</div>';
+    const recite = trById[t].corpus === 'quran' ? '<div class="recite"><button class="chip" type="button" data-recite="' + code.slice(1) + '">▶ Listen to the recitation</button><span class="muted small">Mishary Alafasy</span></div>' : '';
+    app.innerHTML = crumbs + note + '<h1>' + head + '</h1>' + recite + pager.replace('class="pager"', 'class="pager pager-top"') +
       (WBW_LANG(code) ? '<div class="reader-tools"><button class="chip' + (interlinear ? '" aria-pressed="true' : '') + '" data-wbw>' + LANG_NAME[WBW_LANG(code)] + ' word by word</button><span class="muted small">Tap a verse to compare translations and see the original.</span></div>' : '<p class="muted small">Tap a verse to compare translations.</p>') + '<div class="chapter' + (RTL[lang] ? ' rtl' : '') + '" lang="' + lang + '"' + (RTL[lang] ? ' dir="rtl"' : '') + '>' +
       book[ch - 1].map((txt, i) => txt ? '<p data-v="' + (i + 1) + '"' + (i + 1 >= v1 && i + 1 <= v2 ? ' class="sel"' : '') +
-        '><sup>' + (i + 1) + '</sup>' + esc(txt) + '</p>' : '').join('') + '</div>' +
-      '<div class="pager">' + (ch > 1 ? '<a class="btn ghost" href="' + link(ch - 1) + '">← Chapter ' + (ch - 1) + '</a>' : '<span></span>') +
-      (ch < n ? '<a class="btn ghost" href="' + link(ch + 1) + '">Chapter ' + (ch + 1) + ' →</a>' : '') + '</div>';
+        '><sup>' + (i + 1) + '</sup>' + esc(lang === 'he' ? heb(txt) : txt) + '</p>' : '').join('') + '</div>' +
+      pager + '</div>';
     bindPicker();
+    const rb = app.querySelector('[data-recite]');
+    if (rb) { let au = null; rb.addEventListener('click', () => {
+      if (!au) { au = new Audio('https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/' + rb.dataset.recite + '.mp3'); au.addEventListener('ended', () => { rb.textContent = '▶ Listen to the recitation'; }); }
+      if (au.paused) { au.play().catch(() => { rb.textContent = 'Audio unavailable'; }); rb.textContent = '❚❚ Pause'; } else { au.pause(); rb.textContent = '▶ Resume'; } });
+      const stop = () => { if (au) au.pause(); window.removeEventListener('hashchange', stop); }; window.addEventListener('hashchange', stop); }
     const wb = app.querySelector('[data-wbw]');
     if (wb) wb.addEventListener('click', () => { interlinear = !interlinear; store.set('interlinear', interlinear ? '1' : '0'); route(); });
     const box = app.querySelector('.chapter');
@@ -498,7 +1068,7 @@
   };
 
   async function search(q) {
-    document.title = (q ? q + ' · ' : '') + 'Search · Contradiction';
+    document.title = (q ? q + ' · ' : '') + 'Search · Contradiction AI';
     const r = q && parseRef(q);
     if (r && r.label.length === q.length && trFor(r.code)) { location.replace(refHref(r)); return; }
     if (smode === 'edition') return searchEdition(q);
@@ -620,9 +1190,9 @@
 
   /* ---------- privacy policy and terms ---------- */
   function privacy() {
-    document.title = 'Privacy · Contradiction';
+    document.title = 'Privacy · Contradiction AI';
     app.innerHTML = '<p class="crumbs"><a href="#/about">About</a></p><h1>Privacy policy</h1><p class="small muted">Last updated 27 November 2026</p>' +
-      '<p>Contradiction is a free learning site. It has no accounts, no advertising, no analytics and no tracking cookies. Here is everything that happens to information when you use it.</p>' +
+      '<p>Contradiction AI is a free, non-commercial learning site. It has no accounts, no advertising and no tracking cookies. Here is everything that happens to information when you use it.</p>' +
       '<h2>What stays on your device</h2><p>Your preferences (the guide you chose, your Bible and Quran edition, your debate trainer settings) are saved in your browser’s local storage so the site remembers them. They never leave your device. Clearing your browser data removes them.</p>' +
       '<h2>Questions you ask the AI guide or the debate trainer</h2><p>When you ask a question, the question and the recent conversation are sent to our server (run on Cloudflare) and passed to Anthropic’s Claude API, which writes the answer. We do not store your questions or answers on our server and we do not attach them to your name, because there are no accounts. Your IP address is used briefly, in memory, to limit how many questions can be asked per minute, and is not kept. Anthropic processes the request under its commercial terms and privacy policy; it does not use API requests to train its models by default. Please do not type personal details into the questions.</p>' +
       '<h2>Services that see your IP address</h2><ul>' +
@@ -631,12 +1201,16 @@
       '<li><strong>Google Fonts</strong> serves the site’s fonts.</li>' +
       '<li><strong>YouTube</strong>: video thumbnails load from YouTube’s image server. A video player only loads when you press play, from youtube-nocookie.com, and YouTube’s own privacy policy applies from then on.</li></ul>' +
       '<p>Each of these services has its own privacy policy. We do not receive or keep their logs.</p>' +
+      '<h2>Contact form</h2><p>The contact form does not store anything on our servers. When you press Send, it opens your own email app with the message filled in, and nothing is sent until you send that email. We use what you write only to reply to you.</p>' +
+      '<h2>Saved answers and quiz scores</h2><p>Answers you save, your quiz scores and the quiz questions you have already seen are kept only in your browser\'s local storage. They never leave your device, and clearing your browser data deletes them.</p>' +
+      '<h2>Protection against abuse</h2><p>To stop bots and other websites from using the AI guide, our server checks that each question comes from this site and limits how many questions one address can ask per minute. It uses your IP address only for that count, for about a minute, and does not store it.</p>' +
+      '<h2>Copyright</h2><p>Where each text comes from and who translated it is set out on <a href="#/sources">Sources and copyright</a>.</p>' +
       '<h2>Children</h2><p>The site is meant for general audiences studying religion. It does not knowingly collect personal information from anyone, of any age.</p>' +
       '<h2>Your rights</h2><p>Because we do not keep personal data, there is normally nothing for us to hand over or delete. If you have a question about privacy, contact us through the site’s <a href="https://github.com/sharkascent-hue/Contradiction/issues" target="_blank" rel="noopener">GitHub page</a>.</p>' +
       '<h2>Changes</h2><p>If this policy changes, the date at the top will change with it.</p>';
   }
   function terms() {
-    document.title = 'Terms of use · Contradiction';
+    document.title = 'Terms of use · Contradiction AI';
     app.innerHTML = '<p class="crumbs"><a href="#/about">About</a></p><h1>Terms of use</h1><p class="small muted">Last updated 27 November 2026</p>' +
       '<h2>For learning</h2><p>Contradiction explains what Christianity, Islam and Judaism teach and how their followers argue. It is for education. It is not religious, legal or personal advice, and it does not issue religious rulings. For decisions about your own faith or practice, speak to a qualified priest, imam or rabbi.</p>' +
       '<h2>Accuracy</h2><p>The site’s summaries and verdicts are drafts and have not yet been reviewed by scholars. The AI guide and the debate trainer can be wrong. Every answer links to its sources; check anything important against them.</p>' +
@@ -647,24 +1221,28 @@
   }
 
   async function about() {
-    document.title = 'About · Contradiction';
     const id = renderId;
     const [lib, skipped] = await Promise.all([loadLib(), getJSON('lib/skipped.json').catch(() => [])]);
     if (id !== renderId) return;
     const count = f => lib.filter(w => w.f === f);
     const passages = lib.reduce((n, w) => n + w.items, 0);
-    app.innerHTML = hero('explore', 'About Contradiction', 'A place to learn what Christianity, Islam and Judaism actually teach, from their own texts.') +
-      '<h2>Why the name “Contradiction”?</h2>' +
-      '<p>Christianity, Islam and Judaism share Abraham, Moses and the prophets, and much of the same story. Yet at the points that matter most they say opposite things. Is Jesus God, a prophet, or neither? Was he crucified? Is the Torah eternal, fulfilled, or changed? Was the son on the altar Isaac or Ishmael? Those contradictions are where most arguments between believers start, and where most of the confusion lives.</p>' +
-      '<p>The name is not a verdict that any religion contradicts itself, and it is not a claim that one faith wins. It names the questions this site exists to explain. When two traditions contradict each other, the honest thing is to set out what each says, show the texts each relies on, and let you read them yourself.</p>' +
-      '<h2>What this site is for</h2>' +
-      '<p>Contradiction is for learning. It is not here to convert anyone or to tell you which faith to choose. That is a matter of conscience, and the right people to talk to about it are a priest, an imam or a rabbi you trust.</p>' +
-      '<ul><li><strong>The texts first.</strong> Every page links to the passages it relies on, in English and in the original Hebrew, Greek or Arabic.</li>' +
-      '<li><strong>Each faith in its own words.</strong> Every tradition is explained the way its own scholars explain it, including the differences inside it: Orthodox, Catholic and Protestant; Sunni and Shia; Orthodox, Conservative and Reform.</li>' +
-      '<li><strong>The same standard for everyone.</strong> In the Debates, an argument is judged against what the other side actually teaches. When an argument against Islam overstates the texts, the site says so, and the same goes for arguments against Christianity and Judaism.</li>' +
-      '<li><strong>Verdicts judge arguments, never religions.</strong> A verdict says whether a particular argument is supported by the texts it cites. It never says a faith is true or false.</li>' +
-      '<li><strong>Honest about limits.</strong> Summaries are drafts that have not yet been reviewed by scholars. The AI guide can make mistakes, so its answers link to the passages for you to check.</li></ul>' +
-      '<h2>The AI guide and the debate trainer</h2><p>The AI guide answers from the texts stored here and cites them. The debate trainer’s characters are fictional. They argue in common debating styles and do not represent any real person. Quotations from real debaters elsewhere on the site come from their published videos and writing, with links.</p>' +
+    document.title = 'Why Contradiction AI · Contradiction AI';
+    app.innerHTML = hero('explore', 'Why Contradiction AI', 'We built this so anyone can put the hard questions about Christianity, Islam and Judaism to the actual texts, and get a straight answer.') +
+      '<h2>Why we built it</h2>' +
+      '<p>Most people meet religion through arguments: a clip of a debate, a claim on social media, a friend who says "your book says…". It is almost impossible to check. The texts are long, spread across scriptures, hadith collections, the Talmud and the Church Fathers, and the answers you find online are usually written by one side to win.</p>' +
+      '<p>Contradiction AI puts all of those texts in one place and gives you a guide that reads them for you. Ask anything, including the uncomfortable questions, and it answers with the passages themselves, in English and the original Arabic, Hebrew or Greek, so you can see exactly what is written instead of what someone says is written.</p>' +
+      '<h2>Why "Contradiction"?</h2>' +
+      '<p>The three faiths share Abraham, Moses and the prophets, yet at the points that matter most they say opposite things. Is Jesus God, a prophet, or neither? Was he crucified? Is the Torah eternal, fulfilled or replaced? Was the son on the altar Isaac or Ishmael? Those contradictions are where the real arguments happen, and they are what this site exists to lay bare.</p>' +
+      '<h2>What you get</h2>' +
+      '<ul><li><strong>Straight answers.</strong> The guide says what the texts say, including the hard parts: violence, women, slavery, apostasy, the treatment of unbelievers. Nothing is softened and nothing is invented.</li>' +
+      '<li><strong>The same standard for every faith.</strong> An argument against Islam, Christianity or Judaism is tested the same way, against what that faith actually teaches.</li>' +
+      '<li><strong>Each faith in its own voice.</strong> Choose the Christian, Muslim or Jewish guide to hear that faith\'s answer as its own scholars would give it.</li>' +
+      '<li><strong>Debates, tested.</strong> The arguments real debaters make, with the texts, the best reply and a verdict, plus recent debate videos and a trainer to practise against.</li>' +
+      '<li><strong>Every passage linked.</strong> Bible, Quran, hadith, Talmud and much more, all readable on the site.</li></ul>' +
+      '<p>Verdicts judge arguments, never whole religions: what you believe is your decision. The AI can make mistakes, so every answer links to its sources for you to check.</p>' +
+      '<p><a class="btn brand" href="#/ask">Ask a question</a></p>' +
+      '<h2>The manuscripts on this site</h2><p class="small">The page images are public domain, from Wikimedia Commons: Codex Sinaiticus (4th century, Matthew 6), a folio of the Blue Quran (about 900 AD, Chester Beatty Library), and the Aleppo Codex (10th century, Deuteronomy).</p>' +
+      '<h2>The debate trainer</h2><p>The trainer\'s characters are fictional. They argue in common debating styles and do not represent any real person.</p>' +
       '<p><a href="#/privacy">Privacy policy</a> · <a href="#/terms">Terms of use</a></p>' +
       '<h2>What is stored</h2><ul>' +
       '<li>' + M.translations.filter(t => t.corpus === 'bible').length + ' editions of the Bible and ' + M.translations.filter(t => t.corpus === 'quran').length + ' of the Quran</li>' +
@@ -680,7 +1258,6 @@
       skipped.map(x => '<li>' + esc(x[0]) + ': ' + esc(x[1]) + '</li>').join('') + '</ul></details>' +
       '<p class="small muted">Also not included, because they are under copyright: modern Bible and Quran translations, the Catechism of the Catholic Church, the documents of Vatican II, and most modern books of all three faiths.</p>' +
       '<h2>Status of the answers</h2><p>The answers and belief summaries are first drafts. None has yet been reviewed by a priest, imam, rabbi or trained scholar, and each page says so until it has been.</p>' +
-      '<h2>Ask</h2><p>The <a href="#/ask">Ask</a> page finds passages by matching the words of a question. It does not understand the question, so check what it returns. An AI-written answer built only from those passages can be switched on by whoever hosts the site; it needs a paid API key, and its answers must be checked against the linked sources like any other.</p>' +
       '<h2>Search</h2><p>The main search covers the English text of every work. The originals in Arabic, Hebrew, Greek and Latin can be searched one edition at a time, by choosing the edition at the top of the page.</p>';
   }
 
@@ -700,13 +1277,14 @@
     if (FAITHS[a[0]] || a[0] === 'c') return libHome(a[0] === 'c' ? a.slice(1).join('/') : null, FAITHS[a[0]] ? a[0] : null);
     const w = L.find(x => x.id === a[0]);
     if (!w) return notFound();
+    setFaithTheme({ christian: 'christian', islam: 'muslim', judaism: 'jewish' }[w.f] || '');
     if (a[1] === 'search') return libSearch(w, a.slice(2).join('/'));
     if (a[1] !== undefined) return libPart(w, +a[1], a[2]);
     return libWork(w);
   }
 
   function libHome(coll) {
-    document.title = 'Library · Contradiction';
+    document.title = 'Library · Contradiction AI';
     if (coll) {
       const ws = L.filter(w => w.c === coll);
       if (!ws.length) return notFound();
@@ -743,7 +1321,7 @@
   async function libWork(w) {
     const id = renderId, toc = await loadToc(w.id);
     if (id !== renderId) return;
-    document.title = w.t + ' · Contradiction';
+    document.title = w.t + ' · Contradiction AI';
     app.innerHTML = libCrumbs(w) + '<h1>' + esc(w.t) + '</h1>' + (w.a ? '<p class="lede">' + esc(w.a) + '</p>' : '') + libSearchForm(w, '') +
       '<ul class="toc">' + toc.map((p, i) => '<li><a href="#/lib/' + w.id + '/' + i + '">' + esc(p[0]) + '</a> <span class="muted small">' + p[1] + '</span></li>').join('') + '</ul>' +
       '<p class="status">' + esc(w.l) + '</p>';
@@ -1015,7 +1593,7 @@
   async function tguide(id) {
     const t = G.topics.find(x => x.id === id);
     if (!t) return notFound();
-    document.title = t.title + ' · Contradiction';
+    document.title = t.title + ' · Contradiction AI';
     const { groups } = passageList(t);
     app.innerHTML = '<p class="crumbs"><a href="#/topics">Topics</a></p><h1>' + esc(t.title) + '</h1>' +
       '<div class="summary-card">' + rich(t.summary) + '</div>' +
@@ -1068,6 +1646,27 @@
   const CHAT_ENDPOINT = 'api/chat';      // served by api/chat.js where the site runs on a host with server functions and an API key
   const GUIDES = [['all', 'All'], ['christian', 'Christian'], ['muslim', 'Muslim'], ['jewish', 'Jewish']];
   let guide = store.get('guide') || 'all', chatLog = [], lastTopic = null, aiReady = null, aiUrl = null;
+  // Faith leaders (fictional AI characters). The server has the matching instructions.
+  const CLERGY = { 'orthodox-priest': ['christian', 'Father Peter', 'Orthodox priest', 'm'], 'catholic-priest': ['christian', 'Father Thomas', 'Catholic priest', 'm'],
+    'protestant-pastor': ['christian', 'Pastor James', 'Protestant pastor', 'm'], 'sunni-imam': ['muslim', 'Imam Yusuf', 'Sunni imam', 'm'], 'shia-sheikh': ['muslim', 'Sheikh Hasan', 'Shia scholar', 'm'],
+    'orthodox-rabbi': ['jewish', 'Rabbi David', 'Orthodox rabbi', 'm'], 'reform-rabbi': ['jewish', 'Rabbi Michael', 'Reform rabbi', 'm'] };
+  // Each faith leader's symbol and colours (drawn here, so they look the same on every device).
+  const SYM = {
+    'orthodox-priest': '<path d="M24 4v40M17 11h14M10 19h28M16 35l16-6" />',
+    'catholic-priest': '<path d="M24 4v40M11 16h26" />',
+    'protestant-pastor': '<path d="M24 4v22M16 11h16" /><path d="M6 30c6-3 12-3 18 1 6-4 12-4 18-1v12c-6-3-12-3-18 1-6-4-12-4-18-1z" />',
+    'sunni-imam': '<path d="M30 8a16 16 0 1 0 0 32a13 13 0 1 1 0-32z" /><path d="M35 17l1.8 4.2 4.5.4-3.4 3 1 4.4-3.9-2.3-3.9 2.3 1-4.4-3.4-3 4.5-.4z" fill="currentColor" stroke="none"/>',
+    'shia-sheikh': '<path d="M24 44v-8M18 36h12M24 36V12M24 12l-5-8M24 12l5-8M21 30h6" />',
+    'orthodox-rabbi': '<path d="M24 5l17 29H7zM24 43L7 14h34z" />',
+    'reform-rabbi': '<path d="M24 10v32M6 14c0 12 8 16 18 16s18-4 18-16M12 14c0 8 5 11 12 11s12-3 12-11M18 14c0 4 2 6 6 6s6-2 6-6M16 42h16" />',
+  };
+  const LOOK = { '': ['#F3DFA6', '#D4AF37', '#8B5A2B'], 'orthodox-priest': ['#F6D58A', '#B8862F', '#5E1A14'], 'catholic-priest': ['#FFF3C4', '#E2B93B', '#7A1E1E'],
+    'protestant-pastor': ['#CFE0F5', '#3E6DA8', '#14284A'], 'sunni-imam': ['#CDEBC6', '#3D8B4A', '#123A1E'], 'shia-sheikh': ['#7A9E7E', '#1F4D2E', '#050A06'],
+    'orthodox-rabbi': ['#E3EEFF', '#3F6FB5', '#0F2347'], 'reform-rabbi': ['#E7DDF7', '#6A4FA0', '#26184A'] };
+  const symSvg = (k, size) => k && SYM[k] ? '<svg viewBox="0 0 48 48" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SYM[k] + '</svg>'
+    : '<img src="brand/emblem.png" alt="" width="' + size + '" height="' + size + '" style="border-radius:50%">';
+  const lookBg = k => { const l = LOOK[k] || LOOK['']; return 'radial-gradient(circle at 35% 30%, ' + l[0] + ', ' + l[1] + ' 45%, ' + l[2] + ' 95%)'; };
+  let clergy = CLERGY[store.get('clergy')] && CLERGY[store.get('clergy')][0] === guide ? store.get('clergy') : '';
   // The AI guide runs where content/config.json's aiEndpoint points, or at api/chat on hosts that run server functions.
   let aiProbe = null;
   const probeAI = () => aiProbe || (aiProbe = probeOnce());
@@ -1081,6 +1680,10 @@
   const guideName = g => g === 'all' ? 'all three faiths' : 'the ' + FAITH_ADJ[g] + ' guide';
 
   function emptyChat() {
+    if (clergy) { const c = CLERGY[clergy];
+      return '<div class="empty-chat">' + avatar(c[0]) + '<p class="eyebrow">' + esc(c[2]) + '</p><h1>' + esc(c[1]) + '</h1><p class="muted">Talk about your faith, your doubts or your questions, and hear how ' + (/^[AEIOU]/.test(c[2]) ? 'an ' : 'a ') + esc(c[2]) + ' would answer, from the teaching of their tradition. ' + esc(c[1]) + ' is an AI character, not a real ' + esc(c[2].split(' ').pop()) + '.</p>' +
+        (SR ? '<p><button class="talk-btn" type="button" data-talk>' + MIC_SVG + ' Talk out loud</button></p>' : '') +
+        '<div class="starter">' + ['I\'m struggling with my faith', 'How do I pray?', 'Why does God allow suffering?', 'What happens when we die?'].map(s => '<button data-ask="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div></div>'; }
     const intro = guide === 'all' ? 'Ask about any belief, story or practice. I\'ll show what Christians, Muslims and Jews each say, and where it is in their texts.'
       : 'I answer from the ' + FAITH_ADJ[guide] + ' point of view, with the passages ' + FAITH_PEOPLE[guide] + ' rely on, and I show how the others respond.';
     return '<div class="empty-chat">' + avatar(guide) + (aiReady ? '<p class="eyebrow">Contradiction AI</p>' : '') + '<h1>' + (guide === 'all' ? 'What would you like to know?' : 'Ask the ' + FAITH_ADJ[guide] + ' guide') + '</h1><p class="muted">' + intro + '</p>' +
@@ -1090,17 +1693,23 @@
     // Once the AI check finishes, refresh the welcome screen, but only if no question has been asked yet.
     if (aiReady === null) probeAI().then(ok => { const m = document.getElementById('msgs'); if (ok && m && !m.querySelector('.msg')) m.innerHTML = emptyChat(); });
     app.innerHTML = '<div class="chat"><div class="chat-head"><div class="seg even" role="group" aria-label="Who answers">' +
-      GUIDES.map(([g, l]) => '<button data-guide="' + g + '" aria-pressed="' + (g === guide) + '">' + l + '</button>').join('') + '</div></div>' +
+      GUIDES.map(([g, l]) => '<button data-guide="' + g + '" aria-pressed="' + (g === guide) + '">' + l + '</button>').join('') + '</div>' + (SR ? '<button class="talk-btn" type="button" data-talk>' + MIC_SVG + ' Talk</button>' : '') + '</div>' +
+      '<div class="clergy-row" role="group" aria-label="Talk to a faith leader"><span class="clergy-lab">Talk to</span>' + Object.entries(CLERGY).map(([k, c]) => '<button type="button" class="clergy ' + c[0] + '" data-clergy="' + k + '" aria-pressed="' + (k === clergy) + '"><b>' + GLYPH[c[0]] + '</b>' + esc(c[1]) + '<small>' + esc(c[2]) + '</small></button>').join('') + '</div>' +
       '<div class="msgs" id="msgs">' + (chatLog.length ? chatLog.map(m => m.html).join('') : emptyChat()) + '</div>' +
-      '<div class="composer">' + askBox(guide === 'all' ? 'Ask a question…' : 'Ask the ' + FAITH_ADJ[guide] + ' guide…') + '</div></div>';
+      '<div class="composer">' + askBox(clergy ? 'Talk to ' + CLERGY[clergy][1] + '…' : guide === 'all' ? 'Ask a question…' : 'Ask the ' + FAITH_ADJ[guide] + ' guide…') + '</div></div>';
     bindAsk(q => send(q));
     const msgs = document.getElementById('msgs');
     msgs.addEventListener('click', e => {
       const b = e.target.closest('[data-ask]');
       if (b) { e.preventDefault(); send(b.dataset.ask); }
     });
+    app.querySelectorAll('[data-clergy]').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.clergy; clergy = clergy === k ? '' : k; store.set('clergy', clergy);
+      if (clergy) { guide = CLERGY[clergy][0]; store.set('guide', guide); }
+      chatLog = []; renderChat();
+    }));
     app.querySelectorAll('[data-guide]').forEach(b => b.addEventListener('click', () => {
-      guide = b.dataset.guide; store.set('guide', guide);
+      guide = b.dataset.guide; store.set('guide', guide); clergy = ''; store.set('clergy', '');
       const last = chatLog.length && chatLog.pop().q;      // the new guide answers it instead
       renderChat();
       if (last) send(last);       // answer the last question again in the new voice
@@ -1111,7 +1720,7 @@
     answer(q);
   }
   async function ask(q) {
-    document.title = 'Ask · Contradiction';
+    document.title = 'Ask · Contradiction AI';
     renderChat();
     const last = chatLog.length && chatLog[chatLog.length - 1];
     if (q && !(last && last.q === q && last.guide === guide)) await answer(q);
@@ -1139,6 +1748,7 @@
     }
     chatLog.push({ q, a, guide, html: user + bot.outerHTML });
     if (chatLog.length > 30) chatLog.shift();
+    return a;
   }
 
   // Light formatting for the AI's answer: paragraphs, lists, **bold**, verse links, and [n] citations.
@@ -1181,7 +1791,7 @@
     let text = '';
     try {
       const r = await fetch(aiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.assign({ messages: history.concat({ role: 'user', content: q.slice(0, 1500) }), guide, context }, opts && opts.extra)) });
+        body: JSON.stringify(Object.assign({ messages: history.concat({ role: 'user', content: q.slice(0, 1500) }), guide, context }, voiceMode && !opts ? { voice: true } : {}, clergy && !opts ? { clergy } : {}, opts && opts.extra)) });
       if (!r.ok) { const e = await r.json().catch(() => null); throw new Error(e && e.error ? e.error : 'The AI guide is not available right now.'); }
       const reader = r.body.getReader(), dec = new TextDecoder();
       let buf = '';
@@ -1199,8 +1809,9 @@
         while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) handle(JSON.parse(line)); }
       }
       status.textContent = '';
-      out.insertAdjacentHTML('beforeend', '<p class="ai-foot">Contradiction AI · numbers link to the passages. Check important points against the sources.</p>');
-      out.insertAdjacentHTML('afterbegin', '<span class="tools">' + copyBtn('.ai-text', 'Copy answer') + (opts ? '' : shareBtn(q, location.origin + location.pathname + '#/ask/' + encodeURIComponent(q), 'ai')) + '</span>');
+      if (document.hidden) { if (!window.__away) window.__away = document.title; document.title = '✓ Your answer is ready · Contradiction AI'; }
+      out.insertAdjacentHTML('beforeend', '<p class="ai-foot">Contradiction AI · numbers link to the passages. Check important points against the sources. ' + reportLink() + '</p>');
+      out.insertAdjacentHTML('afterbegin', '<span class="tools">' + (opts ? '' : '<button class="save-btn" type="button" data-q="' + esc(q) + '" aria-label="Save this answer" title="Save">' + ICO_SAVE + '</button>') + copyBtn('.ai-text', 'Copy answer') + (opts ? '' : shareBtn(q, location.origin + location.pathname + '#/ask/' + encodeURIComponent(q), 'ai')) + '</span>');
       return text;
     } catch (e) {
       status.textContent = '';
@@ -1263,7 +1874,7 @@
 
 
   /* ---------- page headers: each section has its own colour and mark ---------- */
-  const HERO = { debates: ['⚔', 'Debates'], trainer: ['🎙', 'Train'], videos: ['▶', 'Watch'], stories: ['📜', 'Stories'], prophecies: ['🔮', 'Prophecy'],
+  const HERO = { talkbot: ['🎙', 'Talk'], sources: ['©', 'Sources'], contact: ['✉', 'Contact'], quiz: ['?', 'Quiz'], compare: ['⇄', 'Compare'], hard: ['⚖', 'No softening'], debates: ['⚔', 'Debates'], trainer: ['🎙', 'Train'], videos: ['▶', 'Watch'], stories: ['📜', 'Stories'], prophecies: ['🔮', 'Prophecy'],
     translations: ['✎', 'Words'], timeline: ['⏳', 'History'], shamoun: ['🗣', 'Debater'], explore: ['✦', 'Explore'] };
   const hero = (kind, title, lede, extra, eyebrow) => '<section class="hero-page hp-' + kind + '" data-mark="' + (HERO[kind] || ['', ''])[0] + '"><span class="hp-eyebrow">' + (eyebrow || (HERO[kind] || ['', ''])[1]) + '</span><h1>' + esc(title) + '</h1>' +
     (lede ? '<p>' + esc(lede) + '</p>' : '') + (extra || '') + '</section>';
@@ -1287,12 +1898,12 @@
     if (rid !== renderId) return;
     const x = id && d.stories.find(s => s.id === id);
     if (!x) {
-      document.title = 'Same story, side by side · Contradiction';
+      document.title = 'Same story, side by side · Contradiction AI';
       app.innerHTML = hero('stories', 'Same story, side by side', 'The stories the Bible and the Quran both tell. Read each telling next to the other and see exactly where they part.') +
         (d.stories.length ? '<div class="deb-grid">' + d.stories.map(s => '<a class="dispute-tile" href="#/stories/' + s.id + '"><strong>' + esc(s.title) + '</strong><span>' + esc(s.summary) + '</span><span class="vs"><i class="dot christian"></i><i class="dot jewish"></i><span class="small muted">and</span><i class="dot muslim"></i><span class="small muted">' + s.differences.length + ' differences</span></span></a>').join('') + '</div>' : '<p class="muted">Being written. Check back shortly.</p>');
       return;
     }
-    document.title = x.title + ' · Contradiction';
+    document.title = x.title + ' · Contradiction AI';
     const i = d.stories.indexOf(x);
     app.innerHTML = '<p class="crumbs"><a href="#/stories">Same story, side by side</a></p><h1>' + esc(x.title) + '</h1><p class="lede">' + rich(x.summary) + '</p>' +
       '<div class="two-col"><section class="sec v-christian">' + COPY + '<span class="tag">In the Bible</span><p>' + rich(x.bible.telling) + '</p>' + refsHtml(x.bible.refs) + '</section>' +
@@ -1310,7 +1921,7 @@
   /* prophecy checker */
   let prophFilter = 'all';
   async function prophecies() {
-    document.title = 'Prophecy checker · Contradiction';
+    document.title = 'Prophecy checker · Contradiction AI';
     const rid = renderId, d = await getJSON('content/prophecies.json').catch(() => ({ prophecies: [] }));
     if (rid !== renderId) return;
     const WHO = { christian: 'Christians say it foretells Jesus', muslim: 'Muslims say it foretells Muhammad', jewish: 'Jews say it is still to come' };
@@ -1330,7 +1941,7 @@
 
   /* where translations differ: the disputed word, then every edition on the site */
   async function translationsPage() {
-    document.title = 'Where translations differ · Contradiction';
+    document.title = 'Where translations differ · Contradiction AI';
     const rid = renderId, d = await getJSON('content/translations.json').catch(() => ({ verses: [] }));
     if (rid !== renderId) return;
     app.innerHTML = hero('translations', 'Where translations differ', 'Verses where the argument turns on one word: the original, how each translation renders it, and every edition side by side.') +
@@ -1359,7 +1970,7 @@
   /* timeline: when the books were written and the oldest copies */
   let tlFilter = 'all';
   async function timeline() {
-    document.title = 'Timeline of the books · Contradiction';
+    document.title = 'Timeline of the books · Contradiction AI';
     const rid = renderId, d = await getJSON('content/timeline.json').catch(() => ({ events: [] }));
     if (rid !== renderId) return;
     const KIND = { written: 'Written', manuscript: 'Oldest copies', event: 'Event', canon: 'Canon and councils' };
@@ -1376,7 +1987,7 @@
     ['elias', 'christian', 'Elias', 'Catholic street apologist', 'Combative and fast. Argues from the Quran and hadith themselves, in Arabic.', { bg: '#dbe6ff', skin: '#e0ac7e', hair: '#2b2118', beard: 'full', hat: '', robe: '#1e3a8a', mark: 'cross' }],
     ['nathan', 'christian', 'Pastor Nathan', 'Reformed Protestant scholar', 'Calm and exacting. The Greek text, textual criticism, Scripture alone.', { bg: '#e0ecff', skin: '#f1c9a5', hair: '#7a5a3a', beard: 'none', hat: '', robe: '#334155', mark: 'collar', glasses: 1 }],
     ['seraphim', 'christian', 'Father Seraphim', 'Eastern Orthodox priest', 'The Church Fathers, the councils, the Septuagint and philosophy.', { bg: '#e7e2ff', skin: '#e8b98f', hair: '#3b2f2f', beard: 'long', hat: 'kamilavka', robe: '#111827', mark: 'cross' }],
-    ['thomas', 'christian', 'Thomas', 'Catholic apologist', 'Friendly and methodical. Philosophy, resurrection evidence, Church history.', { bg: '#dcecff', skin: '#f3cfae', hair: '#4a3020', beard: 'short', hat: '', robe: '#1d4ed8', mark: 'cross' }],
+    ['thomas', 'christian', 'Thomas', 'Catholic apologist', 'Friendly and methodical. Philosophy, resurrection evidence, Church history.', { bg: '#dcecff', skin: '#f3cfae', hair: '#4a3020', beard: 'short', hat: '', robe: '#7A2723', mark: 'cross' }],
     ['yusuf', 'muslim', 'Yusuf', 'Sunni street debater', 'Sharp and philosophical. The logic of the Trinity, Bible contradictions.', { bg: '#d9f5e8', skin: '#c68b5e', hair: '#1b1410', beard: 'full', hat: '', robe: '#065f46', mark: '' }],
     ['idris', 'muslim', 'Dr. Idris', 'Sunni scholar', 'Calm and courteous. Modern New Testament scholarship.', { bg: '#dcf7ec', skin: '#b97f55', hair: '#2a211b', beard: 'grey', hat: 'kufi', robe: '#0f766e', mark: '', glasses: 1 }],
     ['hasan', 'muslim', 'Sayyid Hasan', 'Twelver Shia scholar', 'The Quran, the Ahl al-Bayt, Nahj al-Balagha, al-Kafi and reason.', { bg: '#e2f5ec', skin: '#cf9a6b', hair: '#1b1410', beard: 'full', hat: 'amama', robe: '#3f3f46', mark: '' }],
@@ -1404,7 +2015,7 @@
   /* ---------- debate trainer: argue one side; the AI plays a strong opponent, then coaches ---------- */
   let train = { you: store.get('train-you') || 'christian', character: CHAR[store.get('train-char')] ? store.get('train-char') : 'yusuf', log: [] };
   async function trainer() {
-    document.title = 'Debate trainer · Contradiction';
+    document.title = 'Debate trainer · Contradiction AI';
     const rid = renderId, on = await probeAI();
     if (rid !== renderId) return;
     if (CHAR[train.character][1] === train.you) train.character = CHARS.find(c => c[1] !== train.you)[0];
@@ -1443,6 +2054,14 @@
   const ICO_COPY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>';
   const ICO_OK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   const ICO_SHARE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+  const ICO_SAVE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.save-btn'); if (!b) return;
+    e.preventDefault();
+    const box = b.closest('.ai-text').cloneNode(true); box.querySelectorAll('.tools, .ai-foot').forEach(x => x.remove());
+    const l = savedList().filter(x => x.q !== b.dataset.q); l.unshift({ q: b.dataset.q, html: box.innerHTML, at: Date.now() }); store.set('saved', JSON.stringify(l.slice(0, 60)));
+    b.classList.add('done'); b.title = 'Saved'; b.innerHTML = ICO_OK; updateSavedBadge();
+  });
   const copyBtn = (sel, label) => '<button class="copy-btn" data-copy="' + sel + '" type="button" aria-label="' + label + '" title="' + label + '">' + ICO_COPY + '</button>';
   const shareBtn = (title, url, kind) => '<button class="copy-btn share-btn" data-share="' + esc(url) + '" data-title="' + esc(title) + '" data-kind="' + (kind || '') + '" type="button" aria-label="Share" title="Share">' + ICO_SHARE + '</button>';
   const COPY = copyBtn('.sec', 'Copy this section');
@@ -1462,8 +2081,8 @@
   function shareCard(title, lines) {
     const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
-    g.fillStyle = '#faf8f4'; g.fillRect(0, 0, W, H);
-    const grad = g.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, '#2563eb'); grad.addColorStop(.5, '#0f9d6e'); grad.addColorStop(1, '#7c3aed');
+    g.fillStyle = '#F6EFE2'; g.fillRect(0, 0, W, H);
+    const grad = g.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, '#6F4520'); grad.addColorStop(.5, '#D4AF37'); grad.addColorStop(1, '#8B5A2B');
     g.fillStyle = grad; g.fillRect(0, 0, W, 18);
     const wrap = (text, font, x, y, maxW, lh, maxLines) => { g.font = font; let line = '', n = 0;
       for (const w of text.split(/\s+/)) { const t = line ? line + ' ' + w : w;
@@ -1472,10 +2091,10 @@
     g.fillStyle = '#17171c'; g.textBaseline = 'top';
     let y = wrap(title, '700 64px Georgia, serif', 80, 110, W - 160, 78, 6) + 40;
     for (const [label, text] of lines) { if (!text) continue;
-      g.fillStyle = '#2563eb'; g.font = '700 30px system-ui, sans-serif'; g.fillText(label.toUpperCase(), 80, y); y += 48;
+      g.fillStyle = '#8B5A2B'; g.font = '700 30px system-ui, sans-serif'; g.fillText(label.toUpperCase(), 80, y); y += 48;
       g.fillStyle = '#33333b'; y = wrap(text, '400 38px system-ui, sans-serif', 80, y, W - 160, 54, Math.max(2, Math.floor((H - 190 - y) / 54))) + 34;
       if (y > H - 220) break; }
-    g.fillStyle = '#17171c'; g.font = '700 44px Georgia, serif'; g.fillText('Contradiction', 80, H - 130);
+    g.fillStyle = '#1A120B'; g.font = '700 44px Georgia, serif'; g.fillText('Contradiction AI', 80, H - 130);
     g.fillStyle = '#6b6b76'; g.font = '400 30px system-ui, sans-serif'; g.fillText(location.host + location.pathname.replace(/\/$/, ''), 80, H - 74);
     return new Promise(res => c.toBlob(res, 'image/png'));
   }
@@ -1508,15 +2127,17 @@
     'jewish-vs-christianity': ['Jewish case against Christianity', 'jewish', 'christian'], 'jewish-vs-islam': ['Jewish case against Islam', 'jewish', 'muslim'],
     'christian-vs-judaism': ['Christian case against Judaism', 'christian', 'jewish'], 'islam-vs-judaism': ['Muslim case against Judaism', 'muslim', 'jewish'] };
   const VERDICT = { strong: 'Strong', partial: 'Partly works', weak: 'Not proven', fails: 'Fails on the texts' };
+  const METER = { strong: 88, partial: 58, weak: 30, fails: 10 };
+  const meter = v => v && METER[v] !== undefined ? '<span class="meter v-' + v + '" title="' + VERDICT[v] + '"><i style="--w:' + METER[v] + '%"></i></span>' : '';
   let deb = null, debFilter = 'all';
   const mixDirs = list => { const by = {}; list.forEach(a => (by[a.direction] = by[a.direction] || []).push(a)); const q = Object.values(by), out = [];
     for (let i = 0; out.length < list.length; i++) q.forEach(g => g[i] && out.push(g[i])); return out; };
   const loadDebates = () => deb ? Promise.resolve(deb) : getJSON('content/debates.json').then(d => (deb = d)).catch(() => (deb = { arguments: [] }));
   const debTile = a => { const d = DIR[a.direction] || ['', '', ''];
     return '<a class="dispute-tile" href="#/d/' + a.id + '"><span class="eyebrow">' + esc(d[0]) + '</span><strong>' + esc(a.title) + '</strong><span>' + esc(a.argument) + '</span>' +
-      '<span class="vs"><i class="dot ' + d[1] + '"></i><span class="small muted">vs</span><i class="dot ' + d[2] + '"></i>' + (a.verdict ? '<span class="verdict v-' + a.verdict + '">' + VERDICT[a.verdict] + '</span>' : '') + (a.favours && a.favours.side ? '<span class="small muted">· favours ' + esc(a.favours.side) + '</span>' : '') + '</span></a>'; };
+      '<span class="vs"><i class="dot ' + d[1] + '"></i><span class="small muted">vs</span><i class="dot ' + d[2] + '"></i>' + (a.verdict ? '<span class="verdict v-' + a.verdict + '">' + VERDICT[a.verdict] + '</span>' : '') + meter(a.verdict) + (a.favours && a.favours.side ? '<span class="small muted">· favours ' + esc(a.favours.side) + '</span>' : '') + '</span></a>'; };
   async function debates() {
-    document.title = 'Debates · Contradiction';
+    document.title = 'Debates · Contradiction AI';
     const id = renderId, d = await loadDebates();
     if (id !== renderId) return;
     const dirs = Object.keys(DIR).filter(k => d.arguments.some(a => a.direction === k));
@@ -1534,13 +2155,13 @@
     if (rid !== renderId) return;
     const a = d.arguments.find(x => x.id === slug);
     if (!a) return notFound();
-    document.title = a.title + ' · Contradiction';
+    document.title = a.title + ' · Contradiction AI';
     const dir = DIR[a.direction] || ['', '', ''];
     const people = (list, cls) => list && list.length ? '<p class="small muted">' + (cls === 'by' ? 'Made by ' : 'Answered by ') + esc(list.join(', ')) + '</p>' : '';
     const texts = (a.texts || []).map(t => typeof t === 'string' ? { ref: t, why: '' } : { ref: t.ref, why: t.note || '' }).map(t => Object.assign(t, { kind: refKind(t.ref) }));
     const other = a.other_texts || [];
     app.innerHTML = '<p class="crumbs"><a href="#/debates">Debates</a> › ' + esc(dir[0]) + '</p><h1>' + esc(a.title) + '</h1>' +
-      (a.verdict ? '<p><span class="verdict big v-' + a.verdict + '">Verdict: ' + VERDICT[a.verdict] + '</span> ' + shareBtn(a.title, location.origin + location.pathname + '#/d/' + a.id).replace('data-kind=""', 'data-lines="' + esc(JSON.stringify([['Verdict', VERDICT[a.verdict]], ['Which side makes more sense', a.favours ? a.favours.text : ''], ['Assessment', a.assessment]])) + '"') + '</p>' : '') +
+      (a.verdict ? '<div class="meter-big">' + meter(a.verdict) + '<span class="meter-scale"><span>Fails</span><span>Not proven</span><span>Partly</span><span>Strong</span></span></div><p><span class="verdict big v-' + a.verdict + '">Verdict: ' + VERDICT[a.verdict] + '</span> ' + shareBtn(a.title, location.origin + location.pathname + 'd/' + a.id + '/').replace('data-kind=""', 'data-lines="' + esc(JSON.stringify([['Verdict', VERDICT[a.verdict]], ['Which side makes more sense', a.favours ? a.favours.text : ''], ['Assessment', a.assessment]])) + '"') + '</p>' : '') +
       (a.favours ? '<p class="favours">' + COPY.replace('.sec', '.favours') + (a.favours.side ? '<strong>Makes more sense: ' + esc(a.favours.side) + ' side.</strong> ' : /^Yes, there are/.test(a.favours.text) ? '' : '<strong>Evenly balanced.</strong> ') + rich(a.favours.text.replace(/^Evenly balanced: /, '')) + '</p>' : '') +
       '<section class="sec v-' + dir[1] + '">' + COPY + '<span class="tag">The argument</span>' + people(a.by, 'by') + '<p>' + rich(a.argument) + '</p></section>' +
       (texts.length ? '<div class="section-head"><h2>The texts</h2></div>' + groupsHtml([...new Set(texts.map(t => t.kind))].map(k => [k, texts.filter(t => t.kind === k)])) +
@@ -1554,6 +2175,16 @@
       '<p><a class="btn brand" href="#/ask/' + encodeURIComponent(a.title) + '">Ask the AI to test this →</a></p>' +
       '<p class="status">Draft. The verdict judges this argument only. Not yet reviewed by scholars.</p>';
     fillQuotes(app);
+    // A video from one of the debaters behind this argument, if the site tracks their channel.
+    Promise.all([getJSON('content/channels.json').catch(() => ({ channels: [] })), getJSON('content/videos.json').catch(() => ({ videos: [] }))]).then(([ch, vids]) => {
+      if (rid !== renderId) return;
+      const names = (a.by || []).concat(a.response_by || []).join(' | ');
+      const c = ch.channels.find(c => { const p = personOf(c); return p.length > 4 && names.includes(p); });
+      const v = c && vids.videos.find(x => x.channel === c.name);
+      if (!v) return;
+      app.insertAdjacentHTML('beforeend', '<section class="deb-video"><div class="section-head"><h2>▶ Latest from ' + esc(personOf(c)) + '</h2><a href="#/debaters/' + slugOf(personOf(c)) + '">More from him →</a></div>' +
+        ytBox(v.id, v.title) + '<p class="small muted">' + esc(v.title) + ' · ' + esc(v.date || '') + '. His newest upload, not necessarily on this argument.</p></section>');
+    });
   }
 
   /* ---------- recent debate videos: live from the AI server (?videos), else the saved snapshot content/videos.json ---------- */
@@ -1567,7 +2198,7 @@
     return getJSON('content/videos.json').catch(() => ({ videos: [] }));
   };
   async function videos() {
-    document.title = 'Recent debates · Contradiction';
+    document.title = 'Recent debates · Contradiction AI';
     const rid = renderId;
     if (!vids) { app.innerHTML = '<h1>Recent debates</h1><p class="muted">Loading the newest videos…</p>'; vids = await loadVids(); }
     if (rid !== renderId) return;
@@ -1588,7 +2219,7 @@
 
   /* ---------- Sam Shamoun: his recurring arguments and documented debates (content/shamoun.json) ---------- */
   async function shamoun() {
-    document.title = 'Sam Shamoun · Contradiction';
+    document.title = 'Sam Shamoun · Contradiction AI';
     const rid = renderId, d = await getJSON('content/shamoun.json');
     if (rid !== renderId) return;
     const refs = list => { const t = (list || []).map(ref => ({ ref, why: '', kind: refKind(ref) })); return t.length ? groupsHtml([...new Set(t.map(x => x.kind))].map(k => [k, t.filter(x => x.kind === k)])) : ''; };
@@ -1618,7 +2249,7 @@
 
   /* ---------- the three faiths ---------- */
   function faiths() {
-    document.title = 'Faiths · Contradiction';
+    document.title = 'Faiths · Contradiction AI';
     app.innerHTML = '<h1>The three faiths</h1><p class="lede">Each in its own words, then side by side. Every point links to the scripture or document it rests on.</p>' + faithCards() +
       '<div class="section-head"><h2>Compare them topic by topic</h2></div><div class="topic-grid">' +
       B.compare.map(c => '<a href="#/compare/' + c.slug + '">' + esc(c.title) + '</a>').join('') + '</div>';
@@ -1628,9 +2259,9 @@
     if (!h) return notFound();
     if (!h.branches.some(b => b[0] === branch)) branch = h.branches[0][0];
     const t = B.traditions.find(x => x.slug === branch);
-    document.title = (branch === h.branches[0][0] ? h.name : t.short) + ' · Contradiction';
+    document.title = (branch === h.branches[0][0] ? h.name : t.short) + ' · Contradiction AI';
     const tops = G.topics.filter(x => x.views[h.key]);
-    app.innerHTML = '<section class="banner ' + h.key + '" data-glyph="' + h.glyph + '"><p class="crumbs"><a href="#/faiths">Faiths</a></p><h1>' + h.name + '</h1><p>' + esc(h.blurb) + '</p>' +
+    app.innerHTML = '<section class="banner ' + h.key + '" data-glyph="' + h.glyph + '" style="--ms:url(brand/ms-' + h.key + '.jpg)"><p class="crumbs"><a href="#/faiths">Faiths</a></p><h1>' + h.name + '</h1><p>' + esc(h.blurb) + '</p>' +
       '<a class="btn" href="#/ask" data-set-guide="' + h.key + '">' + h.glyph + ' Ask the ' + FAITH_ADJ[h.key] + ' guide</a></section>' +
       (h.branches.length > 1 ? '<div class="seg even">' + h.branches.map(b => '<a href="#/faith/' + slug + '/' + b[0] + '"' + (b[0] === branch ? ' class="on"' : '') + '>' + b[1] + '</a>').join('') + '</div>' : '<div style="height:10px"></div>') +
       '<p class="lede">' + esc(t.summary) + '</p>' +
@@ -1652,7 +2283,7 @@
     if (!slug) return location.replace('#/faiths');
     const i = B.compare.findIndex(x => x.slug === slug), c = B.compare[i];
     if (!c) return notFound();
-    document.title = c.title + ' compared · Contradiction';
+    document.title = c.title + ' compared · Contradiction AI';
     const qs = (c.more || []).map(m => C.questions.find(q => 'q/' + q.slug === m)).filter(Boolean);
     app.innerHTML = '<p class="crumbs"><a href="#/faiths">Faiths</a> › Compare</p><h1>' + esc(c.title) + '</h1>' +
       '<div class="views">' + c.rows.map(r => { const f = VIEW_GROUP[r[0]] || r[0];
@@ -1681,6 +2312,22 @@
     };
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') sheet.hidden = true; });
+  const applyMode = m => { document.documentElement.dataset.mode = m; const b = document.querySelector('.mode-btn'); if (b) b.setAttribute('aria-pressed', m === 'dark'); };
+  applyMode(store.get('mode') || 'light');
+  document.addEventListener('click', e => { if (!e.target.closest('.mode-btn')) return; const m = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'; store.set('mode', m); applyMode(m); });
+  document.addEventListener('focusin', e => { if (e.target.matches('textarea, input')) document.body.classList.add('kb'); });
+  document.addEventListener('focusout', e => { if (e.target.matches('textarea, input')) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('textarea, input')) document.body.classList.remove('kb'); }, 80); });
+  const MORE = [['#/talk', '🎙', 'Learn about your faith', 'Talk to a priest, imam or rabbi'], ['#/faiths', '⊕', 'Faiths', 'Each faith in its own words'], ['#/hard', '⚖', 'Hard questions', 'Women, captives, apostasy, war'], ['#/debaters', '🎙', 'Debaters', 'Their channels and arguments'],
+    ['#/videos', '▶', 'Watch recent debates', 'Newest videos, with the AI\'s take'], ['#/trainer', '⚔', 'Debate trainer', 'Argue against the AI'], ['#/quiz', '?', 'Quiz', 'Easy to hard, never repeats'], ['#/parallel', '⇄', 'Compare editions', 'A verse in every translation'], ['#/topics', '✦', 'Topics and tools', 'Stories, prophecies, timeline'],
+    ['#/lib', '📚', 'Library', 'Hadith, Talmud, Church Fathers'], ['#/search', '⌕', 'Search', 'Every word in every text'], ['#/saved', '🔖', 'Saved', 'Answers you kept'], ['javascript:void 0" class="mode-btn', '◐', 'Dark mode', 'Switch light or dark'], ['#/about', '◆', 'Why Contradiction AI', 'Why we built it'], ['#/contact', '✉', 'Contact us', 'Questions and corrections'], ['#/sources', '©', 'Sources and copyright', 'Where every text comes from']];
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-more]')) return;
+    e.preventDefault();
+    sheet.innerHTML = '<div class="panel more-panel" role="dialog" aria-label="More"><div class="grab"></div><div class="more-grid">' +
+      MORE.map(m => '<a href="' + m[0] + '"><span class="mi">' + m[1] + '</span><strong>' + m[2] + '</strong><span>' + m[3] + '</span></a>').join('') + '</div></div>';
+    sheet.hidden = false;
+    sheet.onclick = ev => { if (ev.target === sheet || ev.target.closest('a')) sheet.hidden = true; };
+  });
   function chooseEdition(id) {
     const m = location.hash.match(/^#\/(read|books)\/[A-Z]+(.*)$/);
     const same = trById[id].corpus === trById[tr].corpus;
@@ -1721,32 +2368,70 @@
   /* ---------- routing ---------- */
   function setTr(t) { tr = t; pref[trById[t].corpus] = t; store.set('tr', t); store.set('tr-' + trById[t].corpus, t); }
   const TAB = { '': '', ask: 'ask', faiths: 'faiths', faith: 'faiths', beliefs: 'faiths', compare: 'faiths', books: 'books', read: 'books', lib: 'lib', go: 'lib',
-    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics' };
+    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics' };
+  const THEME_BG = { christian: '#F4DED6', muslim: '#E4EAD3', jewish: '#DCE4EE', '': '#F6EFE2' };
+  function setFaithTheme(key) {
+    const ic = document.querySelector('link[rel=icon]'), F = { christian: ['#8C2F2B', '✝'], muslim: ['#4E6B3A', '☪'], jewish: ['#3B5576', '✡'] }[key];
+    if (ic) { ic.type = F ? 'image/svg+xml' : 'image/png'; ic.href = F ? 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="' + F[0] + '"/><text x="32" y="45" font-size="38" text-anchor="middle" fill="#F3DFA6" font-family="serif">' + F[1] + '</text></svg>') : 'brand/favicon.png'; }
+    if (key) document.documentElement.dataset.faith = key; else delete document.documentElement.dataset.faith;
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = THEME_BG[key];
+  }
   function route() {
     renderId++;
-    const [name, ...a] = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/');
+    const [name, ...a] = decodeURIComponent(location.hash.replace(/^#\/?/, '').split('?')[0]).split('/');
     const tab = TAB[name] !== undefined ? TAB[name] : name;
     document.querySelectorAll('.links a, .tabbar a').forEach(l => l.classList.toggle('on', l.getAttribute('href') === '#/' + tab));
+    // Slide the tab bar's highlight to the current tab.
+    const tabs = [...document.querySelectorAll('.tabbar a')], ti = tabs.findIndex(l => l.classList.contains('on') && !l.dataset.more), ind = document.querySelector('.tab-ind');
+    updateSavedBadge();
+    const more = document.querySelector('.tabbar [data-more]'); let tj = ti;
+    if (more) { more.classList.toggle('on', ti < 0 && name !== ''); if (ti < 0 && name !== '') tj = tabs.indexOf(more); }
+    if (ind) { ind.style.opacity = tj < 0 ? 0 : 1; if (tj >= 0) ind.style.transform = 'translateX(' + tj * 100 + '%)'; }
     sheet.hidden = true;
+    setFaithTheme(name === 'faith' && HUBS[a[0]] ? HUBS[a[0]].key : '');
     app.className = 'enter' + (name === 'ask' || name === 'trainer' ? ' chatmode' : '');
     document.body.classList.toggle('chatting', name === 'ask' || name === 'trainer');
     window.scrollTo(0, 0);
+    app.innerHTML = '<div class="skel" aria-label="Loading"><span class="shimmer sk-h"></span><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer short"></span><div class="sk-cards"><span></span><span></span><span></span></div></div>';
     const views = { '': home, questions, q: question, topic, topics, t: tguide, books, read, search: () => search(a.join('/')), about, lib: () => library(a),
-      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), debates, d: debate, videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline };
-    Promise.resolve((views[name] || notFound)(...a)).catch(e => {
+      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), debates, d: debate, videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
+    const rid0 = renderId;
+    Promise.resolve((views[name] || notFound)(...a)).then(() => { if (rid0 === renderId && ['q', 'd', 't', 'hard', 'faith', 'compare'].includes(name) && a.length) app.insertAdjacentHTML('beforeend', '<p class="report-row">' + reportLink() + '</p>'); }).catch(e => {
       app.innerHTML = '<h1>Something went wrong</h1><p class="muted">' + esc(e.message) + '</p>';
     });
   }
 
   Promise.all(['data/index.json', 'content/questions.json', 'content/disputes.json', 'content/beliefs.json', 'content/guide.json'].map(getJSON)
-    .concat(getJSON('content/config.json').catch(() => ({})))).then(([m, c, d, b, g, cfg]) => {
+    .concat(getJSON('content/config.json').catch(() => ({}))).concat(getJSON('content/hard.json').catch(() => ({ topics: [] }))).concat(getJSON('content/quiz.json').catch(() => ({ quizzes: [], facts: [] }))).concat(getJSON('content/questions2.json').catch(() => ({ questions: [] })))).then(([m, c, d, b, g, cfg, hq, qz, q2]) => {
+    HQ = hq; QZ = qz;
     M = m; C = c; B = b; G = g; SITE_CFG = cfg || {};
-    C.questions = C.questions.concat(d.questions);
+    C.questions = C.questions.concat(d.questions, q2.questions || []);
     M.translations.forEach(t => { trById[t.id] = t; t.chapters = Object.fromEntries(t.books); });
     setupRefs();
     ['bible', 'quran'].forEach(c => { const v = store.get('tr-' + c); if (trById[v] && trById[v].corpus === c) pref[c] = v; });
     setTr(trById[store.get('tr')] ? store.get('tr') : 'WEB');
     window.addEventListener('hashchange', route);
+    // If a newer version of the site has been published since this page was saved by the browser, load it.
+    try {
+      const mine = (document.querySelector('script[src*="app.js?v="]') || {}).src || '';
+      fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+        const live = (t.match(/app\.js\?v=(\d+)/) || [])[1];
+        // Go to a fresh address so the browser cannot hand back its saved copy of the old page.
+        if (live && !mine.includes('v=' + live) && sessionStorage.getItem('reloaded') !== live) { sessionStorage.setItem('reloaded', live); sessionStorage.removeItem('intro8'); location.replace(location.pathname + '?v=' + live + location.hash); }
+      }).catch(() => {});
+    } catch (e) {}
+    let awayTitle = null;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { window.__away = document.title; document.title = 'Come back: the texts are waiting · Contradiction AI'; }
+      else if (window.__away) { document.title = window.__away; window.__away = null; }
+    });
+    if ('IntersectionObserver' in window && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -6% 0px' });
+      const watch = () => { if (app.classList.contains('chatmode')) return;
+        [...app.children].forEach(el => { if (el.dataset.rv) return; el.dataset.rv = 1;
+          if (el.getBoundingClientRect().top > innerHeight * .92) { el.classList.add('rv'); io.observe(el); } }); };
+      new MutationObserver(watch).observe(app, { childList: true });
+    }
     const top = document.querySelector('.top');
     window.addEventListener('scroll', () => top.classList.toggle('scrolled', scrollY > 4), { passive: true });
     route();
