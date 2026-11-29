@@ -610,7 +610,7 @@
         const w = app.querySelector('.qz-why'); w.hidden = false;
         w.innerHTML = '<strong>' + (ok ? '✓ Correct.' : '✗ Not quite.') + '</strong> ' + esc(q.why || '') + (q.ref ? ' <span class="ref">' + rich(q.ref) + '</span>' : '') +
           '<p><button class="btn brand" type="button" data-next>' + (i + 1 < qs.length ? 'Next question →' : 'See your score') + '</button></p>';
-        w.querySelector('[data-next]').addEventListener('click', () => { i++; draw(); window.scrollTo(0, 0); });
+        w.querySelector('[data-next]').addEventListener('click', () => { i++; draw(); window.scrollTo({ top: 0, behavior: 'instant' }); });
       }));
     };
     draw();
@@ -2407,7 +2407,7 @@
     setFaithTheme(name === 'faith' && HUBS[a[0]] ? HUBS[a[0]].key : '');
     app.className = 'enter' + (name === 'ask' || name === 'trainer' ? ' chatmode' : '');
     document.body.classList.toggle('chatting', name === 'ask' || name === 'trainer');
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });   // instant: a smooth scroll gets cancelled when the new page replaces the old one
     app.innerHTML = '<div class="skel" aria-label="Loading"><span class="shimmer sk-h"></span><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer short"></span><div class="sk-cards"><span></span><span></span><span></span></div></div>';
     const views = { '': home, questions, q: question, topic, topics, t: tguide, books, read, search: () => search(a.join('/')), about, lib: () => library(a),
       beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), debates, d: debate, videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };

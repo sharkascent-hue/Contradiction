@@ -1171,11 +1171,11 @@ html.intro-on { overflow: hidden; }
 .f1 .sh { animation-delay: 2s; } .f2 .sh { animation-delay: 2.3s; } .f3 .sh { animation-delay: 2.6s; } .b1 .sh { animation-delay: 2.42s; } .b2 .sh { animation-delay: 2.72s; } .b3 .sh { animation-delay: 3.02s; }
 @keyframes shOut { to { opacity: .8; } } @keyframes shIn { to { opacity: 0; } }
 
-/* "Website by AlmLab": glowing white mark on a dark strip across the very bottom */
-.foot { padding-bottom: 0 !important; }
-.almlab-credit-row { display: flex; justify-content: center; margin-top: 26px; padding: 22px 16px calc(var(--tabbar) + 24px);
-  background: #15110d; box-shadow: 0 0 0 100vmax #15110d; clip-path: inset(0 -100vmax); }
+/* "Website by AlmLab": glowing white mark on a dark strip across the very bottom (its own full-width block after the footer) */
+.foot { padding-bottom: 30px !important; }
+.almlab-credit-row { position: relative; z-index: 1; display: flex; justify-content: center; padding: 22px 16px calc(var(--tabbar) + 24px + env(safe-area-inset-bottom)); background: #15110d; }
 @media (min-width: 860px) { .almlab-credit-row { padding-bottom: 26px; } }
+body.chatting .almlab-credit-row { display: none; }
 .almlab-credit { display: inline-flex; align-items: center; gap: 12px; color: rgba(255,255,255,.62); font-size: 15px; font-weight: 300; letter-spacing: .06em; line-height: 1; text-decoration: none !important; white-space: nowrap; }
 .almlab-credit img { height: 37px; width: auto; display: block; }
 .almlab-credit:hover { color: rgba(255,255,255,.85); }
