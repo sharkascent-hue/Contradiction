@@ -711,7 +711,10 @@
           .then(r => r.json()).then(j => {
             if (!j.success) throw new Error(j.message || 'not sent');
             f.reset(); note.textContent = 'Thank you, your message has been sent. God bless!';
-          }).catch(() => { note.innerHTML = 'Sorry, it did not send. Please email us at <a href="mailto:' + esc(mail) + '">' + esc(mail) + '</a>.'; })
+          }).catch(() => {       // if the form service cannot be reached, open the reader's email app with the message ready
+            if (mail) { location.href = 'mailto:' + encodeURIComponent(mail) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+              note.innerHTML = 'The form could not send, so your email app should open with the message ready. Or email us at <a href="mailto:' + esc(mail) + '">' + esc(mail) + '</a>.'; }
+            else note.textContent = 'Sorry, it did not send. Please try again later.'; })
           .finally(() => { btn.disabled = false; });
         return;
       }
