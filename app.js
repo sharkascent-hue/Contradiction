@@ -696,15 +696,28 @@
       (page ? '<label>Page<input name="page" value="' + esc(page) + '"></label>' : '') +
       '<label>Message<textarea name="msg" rows="6" required placeholder="' + (topic === 'mistake' ? 'What is wrong, and what does the text actually say?' : 'Write your message…') + '"></textarea></label>' +
       '<button class="btn brand" type="submit">Send</button><p class="contact-note muted small" hidden></p></form>' +
-      '<div class="contact-side"><h2>Other ways</h2><ul><li><a href="#/ask">Ask the AI</a> for anything about the three faiths.</li><li>See <a href="#/about">why we built Contradiction AI</a>.</li><li><a href="#/privacy">Privacy policy</a> · <a href="#/terms">Terms of use</a></li></ul></div>';
+      '<div class="contact-side"><h2>Other ways</h2><ul>' + (mail ? '<li>Email us: <a href="mailto:' + esc(mail) + '">' + esc(mail) + '</a></li>' : '') + '<li><a href="#/ask">Ask the AI</a> for anything about the three faiths.</li><li>See <a href="#/about">why we built Contradiction AI</a>.</li><li><a href="#/privacy">Privacy policy</a> · <a href="#/terms">Terms of use</a></li></ul></div>';
     app.querySelector('.contact-form').addEventListener('submit', e => {
       e.preventDefault();
       const f = e.target, note = app.querySelector('.contact-note');
       const subject = '[Contradiction AI] ' + (TOPICS.find(t => t[0] === f.topic.value) || TOPICS[0])[1];
       const body = f.msg.value + '\n\n' + (f.page && f.page.value ? 'Page: ' + f.page.value + '\n' : '') + (f.name.value ? 'Name: ' + f.name.value + '\n' : '') + (f.email.value ? 'Reply to: ' + f.email.value : '');
-      if (!mail) { note.hidden = false; note.textContent = 'Our contact email is being set up. Please check back soon; your message has not been sent.'; return; }
+      const key = (SITE_CFG.web3formsKey || '').trim(), btn = f.querySelector('button[type=submit]');
+      note.hidden = false;
+      if (key) {        // Web3Forms delivers the message to our inbox; no email app needed
+        btn.disabled = true; note.textContent = 'Sending…';
+        fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ access_key: key, subject, from_name: 'Contradiction AI website', name: f.name.value || 'Anonymous', email: f.email.value || undefined, message: body, botcheck: '' }) })
+          .then(r => r.json()).then(j => {
+            if (!j.success) throw new Error(j.message || 'not sent');
+            f.reset(); note.textContent = 'Thank you, your message has been sent. God bless!';
+          }).catch(() => { note.innerHTML = 'Sorry, it did not send. Please email us at <a href="mailto:' + esc(mail) + '">' + esc(mail) + '</a>.'; })
+          .finally(() => { btn.disabled = false; });
+        return;
+      }
+      if (!mail) { note.textContent = 'Our contact email is being set up. Please check back soon; your message has not been sent.'; return; }
       location.href = 'mailto:' + encodeURIComponent(mail) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-      note.hidden = false; note.textContent = 'Your email app should open with the message ready to send.';
+      note.textContent = 'Your email app should open with the message ready to send.';
     });
   }
   const reportLink = () => '<a class="report-link" href="#/contact?topic=mistake&page=' + encodeURIComponent(location.hash) + '">⚑ Report a mistake</a>';
@@ -1201,7 +1214,7 @@
       '<li><strong>Google Fonts</strong> serves the site’s fonts.</li>' +
       '<li><strong>YouTube</strong>: video thumbnails load from YouTube’s image server. A video player only loads when you press play, from youtube-nocookie.com, and YouTube’s own privacy policy applies from then on.</li></ul>' +
       '<p>Each of these services has its own privacy policy. We do not receive or keep their logs.</p>' +
-      '<h2>Contact form</h2><p>The contact form does not store anything on our servers. When you press Send, it opens your own email app with the message filled in, and nothing is sent until you send that email. We use what you write only to reply to you.</p>' +
+      '<h2>Contact form</h2><p>When you press Send, your message, and your name and email if you give them, are passed to Web3Forms, a form service that emails them to our inbox (contradictionbot@gmail.com, a Gmail account). We do not store them anywhere else, and we use them only to read and reply to your message. You can also email us directly instead. Ask us any time to delete your messages.</p>' +
       '<h2>Saved answers and quiz scores</h2><p>Answers you save, your quiz scores and the quiz questions you have already seen are kept only in your browser\'s local storage. They never leave your device, and clearing your browser data deletes them.</p>' +
       '<h2>Protection against abuse</h2><p>To stop bots and other websites from using the AI guide, our server checks that each question comes from this site and limits how many questions one address can ask per minute. It uses your IP address only for that count, for about a minute, and does not store it.</p>' +
       '<h2>Copyright</h2><p>Where each text comes from and who translated it is set out on <a href="#/sources">Sources and copyright</a>.</p>' +
