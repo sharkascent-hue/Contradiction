@@ -14,6 +14,7 @@
 //   {"t":"done"} or {"t":"error","d":"..."}
 //
 // Used by api/chat.js (Vercel) and worker/index.js (Cloudflare Workers).
+import { searchShamoun } from "./blog.js";
 import Anthropic from "@anthropic-ai/sdk";
 
 export const MODEL = "claude-sonnet-5-5";   // Sonnet 5.5: strong answers at about half the cost of Opus
@@ -30,6 +31,7 @@ How to answer:
 - When the reader asks where something is in the texts ("where does the Bible show..."), use get_passage and search_texts to find and check the passages before you answer, and list them with what each one says.
 - When the reader puts forward or asks about an argument (for example "if Jesus returns to judge, isn't he God even in Islam?"), do not open by knocking it down. Use this order, with these short bold labels:
   1. **The case.** Make the argument at full strength, the way its best proponents make it (for example Sam Shamoun, David Wood, James White on the Christian side; Shabir Ally, Mohammed Hijab, Ahmed Deedat on the Muslim side). Gather every text that supports it, from both religions' books, quoting the key words: for Jesus as judge, John 5:22, Matthew 25:31-46, Acts 17:31; in Islamic sources, Quran 43:61 ("a sign of the Hour"), 3:45, 4:171, 5:110, and the hadith of his return (Bukhari 3448, Muslim on the Dajjal). Say plainly what is genuinely striking in it, without hedging.
+     When the Christian case matters, use shamoun_articles to find Sam Shamoun's own arguments and texts on the point, and give his best ones in your own words with credit ("Sam Shamoun argues… [n]"). Verify every reference he uses before repeating it, and never copy long passages from his articles.
   2. **What the texts say exactly.** Quote the decisive words. When the meaning turns on a word, check it with get_original and give the Arabic, Hebrew or Greek word and its meaning. If the argument quotes a text as saying more than it does, say so precisely and briefly (for example: the hadith calls Jesus a ḥakam, a just ruler or arbiter, and describes a reign on earth; it does not mention the Day of Judgment).
   3. **The other side's answer.** Give the strongest reply, with its own texts and proponents.
   4. **Verdict**, in this exact shape:
@@ -99,6 +101,9 @@ const TOOLS = [
   { name: "get_original", eager_input_streaming: true,
     description: "Fetch the original-language text of a Bible or Quran passage word by word: Hebrew (Old Testament, Leningrad Codex), Greek (New Testament, NA28 critical text, with words found only in the later Textus Receptus marked [TR only]) or Arabic (Quran, Uthmani text). Each word comes with its transliteration and English meaning. Use it whenever an argument turns on what a word actually means. Up to 12 verses.",
     input_schema: { type: "object", properties: { ref: { type: "string", description: "e.g. \"Isaiah 7:14\", \"John 1:1\", \"1 John 5:7\", \"Quran 4:157\"" } }, required: ["ref"] } },
+  { name: "shamoun_articles", eager_input_streaming: true,
+    description: "Search Sam Shamoun's own articles on answeringislam.blog (thousands of articles on Islam, the Quran, hadith, Muhammad, the Trinity and Jesus's deity) and read the most relevant parts of up to 3 of them. Use it whenever the Christian case on a question matters, to find his strongest arguments and the texts he relies on. Returns each article's title, link and an excerpt. Put his argument in your own words, credit him with the link, and check any Quran, hadith or Bible reference he gives with get_passage before repeating it.",
+    input_schema: { type: "object", properties: { query: { type: "string", description: "A few distinctive words, e.g. \"Jesus judge Quran\" or \"Allah best deceiver\" or \"Islamic dilemma Injil\"" } }, required: ["query"] } },
   { name: "find_topic", eager_input_streaming: true,
     description: "Look up the site's topic guide, which summarises what Christians, Muslims and Jews believe on a subject and lists the key passages for each. Use it to orient yourself on a subject before searching.",
     input_schema: { type: "object", properties: { topic: { type: "string", description: "The subject, e.g. \"trinity\", \"original sin\", \"food laws\"" } }, required: ["topic"] } },
@@ -329,6 +334,13 @@ export async function chatTurn({ body, siteUrl, emit, client = new Anthropic() }
       const p = await getPassage(site, input.ref).catch(() => null);
       if (!p) return { error: "Could not find \"" + input.ref + "\". Check the reference format." };
       return "[" + cite(p) + "] " + p.source + "\n" + p.text;
+    }
+    if (name === "shamoun_articles") {
+      if (typeof input?.query !== "string" || !input.query.trim()) return { error: "Give a query." };
+      emit({ t: "status", d: "Reading Sam Shamoun's articles on " + input.query.slice(0, 60) });
+      const arts = await searchShamoun(input.query).catch(() => []);
+      if (!arts.length) return "No Sam Shamoun article matched \"" + input.query + "\". Try other words.";
+      return arts.map(a => "[" + cite({ source: "Sam Shamoun, " + a.title, href: a.url, text: a.text.slice(0, 600) }) + "] " + a.title + " (" + a.url + ")\n" + a.text).join("\n\n---\n\n");
     }
     if (name === "get_original") {
       if (typeof input?.ref !== "string" || !input.ref.trim()) return { error: "Give a ref." };
