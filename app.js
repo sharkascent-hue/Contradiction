@@ -1751,6 +1751,31 @@
     history.replaceState(null, '', '#/ask/' + encodeURIComponent(q));
     answer(q);
   }
+  /* ---------- debate bot: paste what they said, get a short reply to say out loud ---------- */
+  let sparSide = store.get('spar-side') || 'christian', sparLog = [];
+  const SIDES = [['christian', 'Christianity'], ['muslim', 'Islam'], ['jewish', 'Judaism']];
+  function spar(q) {
+    document.title = 'Debate bot · Contradiction AI';
+    app.innerHTML = '<div class="chat spar"><div class="chat-head"><div class="seg even" role="group" aria-label="The side you are defending">' +
+      SIDES.map(([k, l]) => '<button data-side="' + k + '" aria-pressed="' + (k === sparSide) + '">' + l + '</button>').join('') + '</div></div>' +
+      '<div class="msgs" id="msgs">' + (sparLog.length ? sparLog.map(m => m.html).join('') :
+        '<div class="spar-empty"><span class="hp-eyebrow">Debate bot</span><h2>In a debate right now?</h2><p>Pick the side you are defending, then paste what they just said. You get a short reply to say out loud, the comeback to expect, and a question to throw back.</p>' +
+        '<div class="chips">' + ['You believe in three gods.', 'Jesus never said "I am God".', 'Your Bible is corrupted.', 'Jesus prayed, so he is not God.'].map(x => '<button class="chip" data-ask="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div></div>') + '</div>' +
+      '<div class="composer">' + askBox('Paste what they said…') + '</div></div>';
+    const go = async text => {
+      const msgs = document.getElementById('msgs'); if (!sparLog.length) msgs.innerHTML = '';
+      const user = '<div class="msg user"><div class="bubble">' + esc(text) + '</div></div>';
+      msgs.insertAdjacentHTML('beforeend', user + '<div class="msg bot">' + avatar('all') + '<div class="card"><div class="ai-text"><span class="typing"><i></i><i></i><i></i></span></div><p class="ai-status"></p></div></div>');
+      const bot = msgs.lastElementChild, card = bot.querySelector('.card'); bot.previousElementSibling.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const a = await aiTurn(text, card, { log: sparLog, extra: { debate: { side: sparSide } } }).catch(() => '');
+      sparLog.push({ q: text, a, html: user + bot.outerHTML }); if (sparLog.length > 20) sparLog.shift();
+    };
+    bindAsk(go);
+    document.getElementById('msgs').addEventListener('click', e => { const b = e.target.closest('[data-ask]'); if (b) { e.preventDefault(); go(b.dataset.ask); } });
+    app.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => { sparSide = b.dataset.side; store.set('spar-side', sparSide); sparLog = []; spar(); }));
+    if (q) go(q);
+  }
+
   async function ask(q) {
     document.title = 'Ask · Contradiction AI';
     renderChat();
@@ -2381,7 +2406,7 @@
   document.addEventListener('click', e => { if (!e.target.closest('.mode-btn')) return; const m = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'; store.set('mode', m); applyMode(m); });
   document.addEventListener('focusin', e => { if (e.target.matches('textarea, input')) document.body.classList.add('kb'); });
   document.addEventListener('focusout', e => { if (e.target.matches('textarea, input')) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('textarea, input')) document.body.classList.remove('kb'); }, 80); });
-  const MORE = [['#/debates', '⚔', 'Debates', 'Every argument, with a verdict'], ['#/ours', '🎙', 'Our recent debates', 'Our lives, point by point'], ['#/talk', '🎙', 'Learn about your faith', 'Talk to a priest, imam or rabbi'], ['#/faiths', '⊕', 'Faiths', 'Each faith in its own words'], ['#/hard', '⚖', 'Hard questions', 'Women, captives, apostasy, war'], ['#/debaters', '🎙', 'Debaters', 'Their channels and arguments'],
+  const MORE = [['#/spar', '⚡', 'Debate bot', 'What to say back, fast'], ['#/debates', '⚔', 'Debates', 'Every argument, with a verdict'], ['#/ours', '🎙', 'Our recent debates', 'Our lives, point by point'], ['#/talk', '🎙', 'Learn about your faith', 'Talk to a priest, imam or rabbi'], ['#/faiths', '⊕', 'Faiths', 'Each faith in its own words'], ['#/hard', '⚖', 'Hard questions', 'Women, captives, apostasy, war'], ['#/debaters', '🎙', 'Debaters', 'Their channels and arguments'],
     ['#/videos', '▶', 'Watch recent debates', 'Newest videos, with the AI\'s take'], ['#/trainer', '⚔', 'Debate trainer', 'Argue against the AI'], ['#/quiz', '?', 'Quiz', 'Easy to hard, never repeats'], ['#/parallel', '⇄', 'Compare editions', 'A verse in every translation'], ['#/topics', '✦', 'Topics and tools', 'Stories, prophecies, timeline'],
     ['#/lib', '📚', 'Library', 'Hadith, Talmud, Church Fathers'], ['#/search', '⌕', 'Search', 'Every word in every text'], ['#/saved', '🔖', 'Saved', 'Answers you kept'], ['javascript:void 0" class="mode-btn', '◐', 'Dark mode', 'Switch light or dark'], ['#/about', '◆', 'Why Contradiction AI', 'Why we built it'], ['#/sources', '©', 'Sources and copyright', 'Where every text comes from']];
   document.addEventListener('click', e => {
@@ -2431,7 +2456,7 @@
 
   /* ---------- routing ---------- */
   function setTr(t) { tr = t; pref[trById[t].corpus] = t; store.set('tr', t); store.set('tr-' + trById[t].corpus, t); }
-  const TAB = { '': '', ask: 'ask', faiths: 'faiths', faith: 'faiths', beliefs: 'faiths', compare: 'faiths', books: 'books', read: 'books', lib: 'lib', go: 'lib',
+  const TAB = { '': '', ask: 'ask', spar: 'ask', faiths: 'faiths', faith: 'faiths', beliefs: 'faiths', compare: 'faiths', books: 'books', read: 'books', lib: 'lib', go: 'lib',
     topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', ours: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics' };
   const THEME_BG = { christian: '#F4DED6', muslim: '#E4EAD3', jewish: '#DCE4EE', '': '#F6EFE2' };
   function setFaithTheme(key) {
@@ -2453,13 +2478,13 @@
     if (ind) { ind.style.opacity = tj < 0 ? 0 : 1; if (tj >= 0) ind.style.transform = 'translateX(' + tj * 100 + '%)'; }
     sheet.hidden = true;
     setFaithTheme(name === 'faith' && HUBS[a[0]] ? HUBS[a[0]].key : '');
-    app.className = 'enter' + (name === 'ask' || name === 'trainer' ? ' chatmode' : '');
-    document.body.classList.toggle('chatting', name === 'ask' || name === 'trainer');
+    app.className = 'enter' + (name === 'ask' || name === 'trainer' || name === 'spar' ? ' chatmode' : '');
+    document.body.classList.toggle('chatting', name === 'ask' || name === 'trainer' || name === 'spar');
     document.body.classList.toggle('on-contact', name === 'contact');
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });   // instant: a smooth scroll gets cancelled when the new page replaces the old one
     app.innerHTML = '<div class="skel" aria-label="Loading"><span class="shimmer sk-h"></span><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer short"></span><div class="sk-cards"><span></span><span></span><span></span></div></div>';
     const views = { '': home, questions, q: question, topic, topics, t: tguide, books, read, search: () => search(a.join('/')), about, lib: () => library(a),
-      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), debates, d: debate, ours, videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
+      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), spar: () => spar(a.join('/')), debates, d: debate, ours, videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
     const rid0 = renderId;
     Promise.resolve((views[name] || notFound)(...a)).then(() => { if (rid0 === renderId && ['q', 'd', 't', 'hard', 'faith', 'compare'].includes(name) && a.length) app.insertAdjacentHTML('beforeend', '<p class="report-row">' + reportLink() + '</p>'); }).catch(e => {
       app.innerHTML = '<h1>Something went wrong</h1><p class="muted">' + esc(e.message) + '</p>';

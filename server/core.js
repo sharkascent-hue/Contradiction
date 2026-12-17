@@ -379,8 +379,24 @@ export function checkRequest(body) {
   if (!Array.isArray(ctx) || ctx.length > MAX_CONTEXT) return "Send at most " + MAX_CONTEXT + " passages.";
   for (const p of ctx) if (!p || typeof p.text !== "string" || p.text.length > MAX_PASSAGE || typeof (p.source || "") !== "string") return "A passage is malformed or too long.";
   if (body.guide !== undefined && !["all", "christian", "muslim", "jewish"].includes(body.guide)) return "Unknown guide.";
+  if (body.debate !== undefined && !(body.debate && FAITHS.includes(body.debate.side))) return "Unknown debate side.";
   if (body.trainer !== undefined && !(body.trainer && FAITHS.includes(body.trainer.you) && FAITHS.includes(body.trainer.opponent) && body.trainer.you !== body.trainer.opponent && (body.trainer.character === undefined || (CHARACTERS[body.trainer.character] && CHARACTERS[body.trainer.character].faith === body.trainer.opponent)))) return "Unknown debate setup.";
   return null;
+}
+
+/* ---------- debate bot: a short reply the reader can say out loud in a live debate ---------- */
+const SIDE_NAME = { christian: "Christianity", muslim: "Islam", jewish: "Judaism" };
+function debatePrompt(side) {
+  return `
+
+DEBATE BOT MODE. This overrides REPLY MODE, DEFENCE MODE and the answer shape above. The reader is in a live debate right now (often a TikTok live or a call), defending ${SIDE_NAME[side]}. They paste what the other person just said, or ask what to say back. They will read your reply out loud straight away, so speed and punch matter more than completeness.
+
+Write exactly this, nothing else:
+Say this: one paragraph of 60 to 130 words, first person, in natural spoken English, confident and direct, like a sharp friend on the call. Lead with the single strongest point. Name at most three references inline (for example "Matthew 28:19"). If the other side has a fair point, concede it in one short clause and move on. End with one pointed question that puts the burden back on them.
+If they say: the most likely comeback, in a few words.
+Then say: one or two sentences.
+
+Rules: no headings, no bullet lists, no bold, no bracketed citation numbers, no "what to admit" section, no essay. Fierce but never insulting: no swearing, no mocking the person. Accuracy over everything: never invent or misquote a verse, hadith or source, and if you are not sure of a reference, leave it out. Use get_passage at most once or twice, only to confirm a key reference, then answer. If their claim is simply true, say so plainly and give the best honest response from the reader's side. Apply the same honesty standard whichever side the reader defends.`;
 }
 
 /* ---------- one turn ---------- */
@@ -402,7 +418,9 @@ export async function chatTurn({ body, siteUrl, emit, client = new Anthropic() }
   const messages = [...history, { role: "user", content: [{ type: "text", text: listed }, { type: "text", text: "Reader's question: " + last.content }] }];
   const system = body.trainer ? trainerPrompt(body.trainer) : SYSTEM + (PERSONA[body.guide] ? "\n\n" + PERSONA[body.guide] : "") + clergyPrompt(body.clergy);
   const VOICE = "\n\nThe reader is talking to you by voice and will hear your answer read aloud. Answer in natural spoken English, like a knowledgeable friend explaining: 80 to 170 words, short sentences, no lists, no headings, no bold, no bracketed citation numbers, no Arabic, Hebrew or Greek script (give a transliteration instead if a word matters). Name sources in words, for example 'Quran chapter 4, verse 34' or 'Sahih al-Bukhari number 5133'. The same honesty rules apply: say the hard parts plainly. End by offering to go deeper if it helps.";
-  const sys = body.voice === true && !body.trainer ? system + VOICE : system;
+  const DEBATE = body.debate && !body.trainer ? debatePrompt(body.debate.side) : "";
+  const sys = DEBATE ? SYSTEM + DEBATE : body.voice === true && !body.trainer ? system + VOICE : system;
+  const maxRounds = DEBATE ? 2 : MAX_TOOL_ROUNDS;
   if (body.trainer) messages[messages.length - 1].content[1].text = "The reader's argument (or 'START' to make your opening challenge): " + last.content;
 
   const run = async (name, input) => {
@@ -456,11 +474,11 @@ export async function chatTurn({ body, siteUrl, emit, client = new Anthropic() }
           max_tokens: 16000,
           betas: ["server-side-fallback-2026-07-01"],
           fallbacks: "default",                     // if the model declines, Anthropic's recommended fallback model answers
-          output_config: { effort: "medium" },
+          output_config: { effort: DEBATE ? "low" : "medium" },
           system: [{ type: "text", text: sys, cache_control: { type: "ephemeral" } }],   // instructions and tools are cached: repeat rounds and other readers pay about 5%
           cache_control: { type: "ephemeral" },   // and the conversation so far, between lookup rounds
           tools: TOOLS,
-          ...(round >= MAX_TOOL_ROUNDS || site.count > LOOKUP_BUDGET - 4 ? { tool_choice: { type: "none" } } : {}),
+          ...(round >= maxRounds || site.count > LOOKUP_BUDGET - 4 ? { tool_choice: { type: "none" } } : {}),
           messages,
         });
         stream.on("text", d => { wrote = true; anyText = true; emit({ t: "text", d }); });

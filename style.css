@@ -1212,3 +1212,7 @@ body.chatting .side-contact, body.on-contact .side-contact { display: none; }
 .ours-vids { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 14px; }
 .tt-embed { width: min(100%, 325px); display: grid; gap: 6px; }
 .tt-embed iframe { width: 100%; aspect-ratio: 9 / 16; border: 0; border-radius: 16px; background: #000; }
+
+.spar-empty { padding: 28px 4px; }
+.spar-empty h2 { margin: 6px 0 8px; }
+.spar .ai-text p:first-child { font-size: 1.06rem; }
