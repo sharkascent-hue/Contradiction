@@ -459,6 +459,7 @@ p .share-btn { float: none; vertical-align: middle; margin: 0 0 0 6px; }
 .hero-page::after { content: attr(data-mark); position: absolute; right: 14px; bottom: -28px; font-size: 9rem; opacity: .16; line-height: 1; pointer-events: none; }
 .hp-eyebrow { display: inline-block; font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: .25rem .7rem; border-radius: 999px; background: rgba(255,255,255,.18); }
 .hp-debates { background: linear-gradient(135deg, #2A1A10, #6F3A22 55%, #A86A3A); }
+.hp-ours { background: linear-gradient(135deg, #1E140C, #5A3A1E 55%, #9C6B34); }
 .hp-trainer { background: linear-gradient(135deg, #1A120B, #4A3020 60%, #8B5A2B); }
 .hp-videos { background: linear-gradient(135deg, #1A120B, #5A2E1E); }
 .hp-stories { background: linear-gradient(135deg, #3B2614, #8B5A2B 60%, #C49A5C); }
