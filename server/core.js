@@ -379,17 +379,25 @@ export function checkRequest(body) {
   if (!Array.isArray(ctx) || ctx.length > MAX_CONTEXT) return "Send at most " + MAX_CONTEXT + " passages.";
   for (const p of ctx) if (!p || typeof p.text !== "string" || p.text.length > MAX_PASSAGE || typeof (p.source || "") !== "string") return "A passage is malformed or too long.";
   if (body.guide !== undefined && !["all", "christian", "muslim", "jewish"].includes(body.guide)) return "Unknown guide.";
-  if (body.debate !== undefined && !(body.debate && FAITHS.includes(body.debate.side))) return "Unknown debate side.";
+  if (body.debate !== undefined && !(body.debate && DEBATE_SIDES[body.debate.side])) return "Unknown debate side.";
   if (body.trainer !== undefined && !(body.trainer && FAITHS.includes(body.trainer.you) && FAITHS.includes(body.trainer.opponent) && body.trainer.you !== body.trainer.opponent && (body.trainer.character === undefined || (CHARACTERS[body.trainer.character] && CHARACTERS[body.trainer.character].faith === body.trainer.opponent)))) return "Unknown debate setup.";
   return null;
 }
 
 /* ---------- debate bot: a short reply the reader can say out loud in a live debate ---------- */
-const SIDE_NAME = { christian: "Christianity", muslim: "Islam", jewish: "Judaism" };
+const DEBATE_SIDES = {
+  orthodox: ["Orthodox Christianity", "Answer as the Eastern Orthodox Church teaches: Scripture within Holy Tradition, the seven ecumenical councils and the Church Fathers. The Father never turned away from or abandoned the Son on the cross (the Son prays Psalm 22, which ends in vindication; John 16:32), and the Father and Son are never separated. The Holy Spirit proceeds from the Father (no filioque). Use the Orthodox terms (persons and essence, energies, theosis) where they help."],
+  catholic: ["Catholic Christianity", "Answer as the Catholic Church teaches: Scripture, Tradition and the Magisterium, the Catechism and the councils. Do not say the Father turned his back on the Son (Catechism 603: Jesus did not experience reprobation as if he had sinned)."],
+  protestant: ["Protestant Christianity", "Answer from Scripture as the final authority, as mainstream evangelical and Reformed Protestants do, with the historic creeds where they help."],
+  sunni: ["Sunni Islam", "Answer as Sunni scholarship does: the Quran, the six hadith collections (Bukhari and Muslim as the most authentic) and the classical tafsir and scholars."],
+  shia: ["Shia Islam", "Answer as Twelver Shia scholarship does: the Quran and the teaching of the Prophet's family and the Imams (al-Kafi and the other Shia collections). Sunni hadith can be quoted against a Sunni opponent, but are not authoritative for this side."],
+  jewish: ["Judaism", "Answer as rabbinic Judaism does: the Hebrew Bible read with the Talmud, the classical commentators and Maimonides."],
+};
 function debatePrompt(side) {
+  const [name, rule] = DEBATE_SIDES[side];
   return `
 
-DEBATE BOT MODE. This overrides REPLY MODE, DEFENCE MODE and the answer shape above. The reader is in a live debate right now (often a TikTok live or a call), defending ${SIDE_NAME[side]}. They paste what the other person just said, or ask what to say back. They will read your reply out loud straight away, so speed and punch matter more than completeness.
+DEBATE BOT MODE. This overrides REPLY MODE, DEFENCE MODE and the answer shape above. The reader is in a live debate right now (often a TikTok live or a call), defending ${name}. ${rule} Where traditions within the same faith differ, give this tradition's view, never another's. They paste what the other person just said, or ask what to say back. They will read your reply out loud straight away, so speed and punch matter more than completeness.
 
 Write exactly this, nothing else:
 Say this: one paragraph of 60 to 130 words, first person, in natural spoken English, confident and direct, like a sharp friend on the call. Lead with the single strongest point. Name at most three references inline (for example "Matthew 28:19"). If the other side has a fair point, concede it in one short clause and move on. End with one pointed question that puts the burden back on them.

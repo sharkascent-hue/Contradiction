@@ -1752,12 +1752,12 @@
     answer(q);
   }
   /* ---------- debate bot: paste what they said, get a short reply to say out loud ---------- */
-  let sparSide = store.get('spar-side') || 'christian', sparLog = [];
-  const SIDES = [['christian', 'Christianity'], ['muslim', 'Islam'], ['jewish', 'Judaism']];
+  const SIDES = [['orthodox', 'Orthodox'], ['catholic', 'Catholic'], ['protestant', 'Protestant'], ['sunni', 'Sunni'], ['shia', 'Shia'], ['jewish', 'Jewish']];
+  let sparSide = SIDES.some(x => x[0] === store.get('spar-side')) ? store.get('spar-side') : 'orthodox', sparLog = [];
   function spar(q) {
     document.title = 'Debate bot · Contradiction AI';
-    app.innerHTML = '<div class="chat spar"><div class="chat-head"><div class="seg even" role="group" aria-label="The side you are defending">' +
-      SIDES.map(([k, l]) => '<button data-side="' + k + '" aria-pressed="' + (k === sparSide) + '">' + l + '</button>').join('') + '</div></div>' +
+    app.innerHTML = '<div class="chat spar"><div class="chat-head spar-head"><span class="small muted">I am defending:</span><div class="chips spar-sides" role="group" aria-label="The side you are defending">' +
+      SIDES.map(([k, l]) => '<button class="chip" data-side="' + k + '" aria-pressed="' + (k === sparSide) + '">' + l + '</button>').join('') + '</div></div>' +
       '<div class="msgs" id="msgs">' + (sparLog.length ? sparLog.map(m => m.html).join('') :
         '<div class="spar-empty"><span class="hp-eyebrow">Debate bot</span><h2>In a debate right now?</h2><p>Pick the side you are defending, then paste what they just said. You get a short reply to say out loud, the comeback to expect, and a question to throw back.</p>' +
         '<div class="chips">' + ['You believe in three gods.', 'Jesus never said "I am God".', 'Your Bible is corrupted.', 'Jesus prayed, so he is not God.'].map(x => '<button class="chip" data-ask="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div></div>') + '</div>' +
