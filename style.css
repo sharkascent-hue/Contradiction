@@ -954,7 +954,7 @@ body { background-color: var(--bg); }
 :root[data-mode=dark] .top { background: rgba(26, 19, 12, .97); box-shadow: 0 1px 0 rgba(212, 175, 55, .12); }
 
 /* three-faith colour stripe along the top of the bar */
-.faith-stripe { position: absolute; left: 0; right: 0; top: 0; height: 4px; pointer-events: none;
+.faith-stripe { position: absolute; left: 0; right: 0; top: auto; bottom: 0; height: 3px; pointer-events: none;
   background: linear-gradient(90deg, #8C2F2B 0 33.33%, #4E6B3A 33.33% 66.66%, #3B5576 66.66%); }
 .top { padding-top: max(10px, calc(env(safe-area-inset-top) + 4px)); }
 :root[data-faith=christian] .faith-stripe { background: #8C2F2B; } :root[data-faith=muslim] .faith-stripe { background: #4E6B3A; } :root[data-faith=jewish] .faith-stripe { background: #3B5576; }
@@ -1179,3 +1179,16 @@ body.chatting .almlab-credit-row { display: none; }
 .almlab-credit { display: inline-flex; align-items: center; gap: 12px; color: rgba(255,255,255,.62); font-size: 15px; font-weight: 300; letter-spacing: .06em; line-height: 1; text-decoration: none !important; white-space: nowrap; }
 .almlab-credit img { height: 52px; width: auto; display: block; }
 .almlab-credit:hover { color: rgba(255,255,255,.85); }
+
+/* contact: highlighted link in the top bar, and a side tab on phones */
+.links a.nav-contact { border: 1.5px solid var(--brand); color: var(--brand-2); font-weight: 600; margin-left: 4px; }
+.links a.nav-contact:hover, .links a.nav-contact.on { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: var(--brand-ink); border-color: transparent; }
+:root[data-mode=dark] .links a.nav-contact { color: #E7C28A; }
+.side-contact { position: fixed; z-index: 24; right: 0; top: 64%; writing-mode: vertical-rl; transform: rotate(180deg);
+  padding: 14px 8px; border-radius: 0 12px 12px 0; font: 700 .78rem/1 var(--sans, system-ui); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--brand-ink) !important; text-decoration: none !important; background: linear-gradient(180deg, var(--brand), var(--brand-2));
+  box-shadow: 0 4px 14px rgba(111, 69, 32, .35); animation: side-in .5s 1.2s both; }
+.side-contact:active { filter: brightness(.92); }
+@keyframes side-in { from { opacity: 0; translate: 40px 0; } to { opacity: 1; translate: 0 0; } }
+body.chatting .side-contact, body.on-contact .side-contact { display: none; }
+@media (min-width: 860px) { .side-contact { display: none; } }
