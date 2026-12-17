@@ -1760,7 +1760,7 @@
       SIDES.map(([k, l]) => '<button class="chip" data-side="' + k + '" aria-pressed="' + (k === sparSide) + '">' + l + '</button>').join('') + '</div></div>' +
       '<div class="msgs" id="msgs">' + (sparLog.length ? sparLog.map(m => m.html).join('') :
         '<div class="spar-empty"><span class="hp-eyebrow">Debate bot</span><h2>In a debate right now?</h2><p>Pick the side you are defending, then paste what they just said. You get a short reply to say out loud, the comeback to expect, and a question to throw back.</p>' +
-        '<div class="chips">' + ['You believe in three gods.', 'Jesus never said "I am God".', 'Your Bible is corrupted.', 'Jesus prayed, so he is not God.'].map(x => '<button class="chip" data-ask="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div></div>') + '</div>' +
+        '<div class="chips">' + ['You believe in three gods.', 'Jesus never said "I am God".', 'Your Bible is corrupted.', 'Jesus prayed, so he is not God.'].map(x => '<button class="chip" data-ask="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div><p class="small"><a href="#/arsenal">Want to prepare first? Study the debate arsenal →</a></p></div>') + '</div>' +
       '<div class="composer">' + askBox('Paste what they said…') + '</div></div>';
     const go = async text => {
       const msgs = document.getElementById('msgs'); if (!sparLog.length) msgs.innerHTML = '';
@@ -1932,7 +1932,7 @@
 
 
   /* ---------- page headers: each section has its own colour and mark ---------- */
-  const HERO = { ours: ['🎙', 'Our debates'], talkbot: ['🎙', 'Talk'], sources: ['©', 'Sources'], contact: ['✉', 'Contact'], quiz: ['?', 'Quiz'], compare: ['⇄', 'Compare'], hard: ['⚖', 'No softening'], debates: ['⚔', 'Debates'], trainer: ['🎙', 'Train'], videos: ['▶', 'Watch'], stories: ['📜', 'Stories'], prophecies: ['🔮', 'Prophecy'],
+  const HERO = { ours: ['🎙', 'Our debates'], arsenal: ['🛡', 'Arsenal'], talkbot: ['🎙', 'Talk'], sources: ['©', 'Sources'], contact: ['✉', 'Contact'], quiz: ['?', 'Quiz'], compare: ['⇄', 'Compare'], hard: ['⚖', 'No softening'], debates: ['⚔', 'Debates'], trainer: ['🎙', 'Train'], videos: ['▶', 'Watch'], stories: ['📜', 'Stories'], prophecies: ['🔮', 'Prophecy'],
     translations: ['✎', 'Words'], timeline: ['⏳', 'History'], shamoun: ['🗣', 'Debater'], explore: ['✦', 'Explore'] };
   const hero = (kind, title, lede, extra, eyebrow) => '<section class="hero-page hp-' + kind + '" data-mark="' + (HERO[kind] || ['', ''])[0] + '"><span class="hp-eyebrow">' + (eyebrow || (HERO[kind] || ['', ''])[1]) + '</span><h1>' + esc(title) + '</h1>' +
     (lede ? '<p>' + esc(lede) + '</p>' : '') + (extra || '') + '</section>';
@@ -2287,6 +2287,33 @@
     if (id) { const el = document.getElementById('ours-' + id); if (el) el.scrollIntoView({ block: 'start' }); }
   }
 
+  /* ---------- the debate arsenal (content/arsenal.json): replies to common objections and questions to ask ---------- */
+  async function arsenal(id) {
+    document.title = 'Debate arsenal · Contradiction AI';
+    const rid = renderId, d = await getJSON('content/arsenal.json');
+    if (rid !== renderId) return;
+    const refs = list => { const t = (list || []).map(ref => ({ ref, why: '', kind: refKind(ref) })); return t.length ? groupsHtml([...new Set(t.map(x => x.kind))].map(k => [k, t.filter(x => x.kind === k)])) : ''; };
+    const back = b => b.length ? '<section class="sec"><span class="tag">If they come back with</span>' + b.map(x => '<p><strong>' + esc(x.they) + '</strong><br>' + rich(x.you) + '</p>').join('') + '</section>' : '';
+    const item = (e, head, body, tagA, tagB) => '<details class="acc ars-item" id="ars-' + esc(e.id) + '" data-q="' + esc((head + ' ' + e.tags + ' ' + e.cat + ' ' + e.refs.join(' ')).toLowerCase()) + '"><summary>' + esc(head) + '</summary><div class="acc-body">' +
+      '<section class="sec v-christian"><span class="tag">' + tagA + '</span><p>' + rich(body) + '</p></section>' + back(e.back) + refs(e.refs) +
+      '<p><a class="btn brand" href="#/spar/' + encodeURIComponent(head) + '">' + tagB + '</a></p></div></details>';
+    const group = (list, f) => [...new Set(list.map(e => e.cat))].map(c => '<h3 class="ars-cat">' + esc(c) + '</h3>' + list.filter(e => e.cat === c).map(f).join('')).join('');
+    app.innerHTML = hero('arsenal', 'Debate arsenal', 'The objections Christians hear most in debates with Muslims, with a reply you can say out loud, the comebacks to expect, and questions to put back. Every reference is checked against the texts on this site.') +
+      '<div class="ars-tools"><input id="ars-q" type="search" placeholder="Search: John 14:28, three gods, Aisha, corrupted…" aria-label="Search the arsenal"><div class="ars-tabs" role="tablist"><button class="on" data-t="def">When they say… (' + d.defence.length + ')</button><button data-t="att">Ask them… (' + d.attack.length + ')</button></div></div>' +
+      '<div id="ars-def">' + group(d.defence, e => item(e, e.claim, e.say, 'Say this', 'Practise it in the Debate bot →')) + '</div>' +
+      '<div id="ars-att" hidden>' + group(d.attack, e => item(e, e.ask, e.why, 'Why it lands', 'Practise it in the Debate bot →')) + '</div>' +
+      '<p class="status">Written from the Christian side for live debates. Be fair: quote accurately, let them answer, and never mock the person. Every passage links to the text so you can check it.</p>';
+    fillQuotes(app);
+    const q = app.querySelector('#ars-q'), tabs = app.querySelectorAll('.ars-tabs button');
+    const show = t => { tabs.forEach(b => b.classList.toggle('on', b.dataset.t === t)); app.querySelector('#ars-def').hidden = t !== 'def'; app.querySelector('#ars-att').hidden = t !== 'att'; };
+    tabs.forEach(b => b.onclick = () => { q.value = ''; q.oninput(); show(b.dataset.t); });
+    q.oninput = () => { const w = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      app.querySelectorAll('.ars-item').forEach(el => { el.hidden = w.length > 0 && !w.every(x => el.dataset.q.includes(x)); });
+      app.querySelectorAll('.ars-cat').forEach(h => { let n = h.nextElementSibling, any = false; while (n && !n.matches('.ars-cat')) { if (!n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; });
+      if (w.length) { app.querySelector('#ars-def').hidden = false; app.querySelector('#ars-att').hidden = false; } else show(app.querySelector('.ars-tabs .on').dataset.t); };
+    if (id) { const el = document.getElementById('ars-' + id); if (el) { if (el.closest('#ars-att')) show('att'); el.open = true; el.scrollIntoView({ block: 'start' }); } }
+  }
+
   async function videos() {
     document.title = 'Recent debates · Contradiction AI';
     const rid = renderId;
@@ -2407,7 +2434,7 @@
   document.addEventListener('click', e => { if (!e.target.closest('.mode-btn')) return; const m = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'; store.set('mode', m); applyMode(m); });
   document.addEventListener('focusin', e => { if (e.target.matches('textarea, input')) document.body.classList.add('kb'); });
   document.addEventListener('focusout', e => { if (e.target.matches('textarea, input')) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('textarea, input')) document.body.classList.remove('kb'); }, 80); });
-  const MORE = [['#/spar', '⚡', 'Debate bot', 'What to say back, fast'], ['#/debates', '⚔', 'Debates', 'Every argument, with a verdict'], ['#/ours', '🎙', 'Our recent debates', 'Our lives, point by point'], ['#/talk', '🎙', 'Learn about your faith', 'Talk to a priest, imam or rabbi'], ['#/faiths', '⊕', 'Faiths', 'Each faith in its own words'], ['#/hard', '⚖', 'Hard questions', 'Women, captives, apostasy, war'], ['#/debaters', '🎙', 'Debaters', 'Their channels and arguments'],
+  const MORE = [['#/spar', '⚡', 'Debate bot', 'What to say back, fast'], ['#/debates', '⚔', 'Debates', 'Every argument, with a verdict'], ['#/ours', '🎙', 'Our recent debates', 'Our lives, point by point'], ['#/arsenal', '🛡', 'Debate arsenal', 'Replies and questions, checked'], ['#/talk', '🎙', 'Learn about your faith', 'Talk to a priest, imam or rabbi'], ['#/faiths', '⊕', 'Faiths', 'Each faith in its own words'], ['#/hard', '⚖', 'Hard questions', 'Women, captives, apostasy, war'], ['#/debaters', '🎙', 'Debaters', 'Their channels and arguments'],
     ['#/videos', '▶', 'Watch recent debates', 'Newest videos, with the AI\'s take'], ['#/trainer', '⚔', 'Debate trainer', 'Argue against the AI'], ['#/quiz', '?', 'Quiz', 'Easy to hard, never repeats'], ['#/parallel', '⇄', 'Compare editions', 'A verse in every translation'], ['#/topics', '✦', 'Topics and tools', 'Stories, prophecies, timeline'],
     ['#/lib', '📚', 'Library', 'Hadith, Talmud, Church Fathers'], ['#/search', '⌕', 'Search', 'Every word in every text'], ['#/saved', '🔖', 'Saved', 'Answers you kept'], ['javascript:void 0" class="mode-btn', '◐', 'Dark mode', 'Switch light or dark'], ['#/about', '◆', 'Why Contradiction AI', 'Why we built it'], ['#/sources', '©', 'Sources and copyright', 'Where every text comes from']];
   document.addEventListener('click', e => {
@@ -2458,7 +2485,7 @@
   /* ---------- routing ---------- */
   function setTr(t) { tr = t; pref[trById[t].corpus] = t; store.set('tr', t); store.set('tr-' + trById[t].corpus, t); }
   const TAB = { '': '', ask: 'ask', spar: 'ask', faiths: 'faiths', faith: 'faiths', beliefs: 'faiths', compare: 'faiths', books: 'books', read: 'books', lib: 'lib', go: 'lib',
-    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', ours: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics' };
+    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', ours: 'debates', arsenal: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics' };
   const THEME_BG = { christian: '#F4DED6', muslim: '#E4EAD3', jewish: '#DCE4EE', '': '#F6EFE2' };
   function setFaithTheme(key) {
     const ic = document.querySelector('link[rel=icon]'), F = { christian: ['#8C2F2B', '✝'], muslim: ['#4E6B3A', '☪'], jewish: ['#3B5576', '✡'] }[key];
@@ -2485,7 +2512,7 @@
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });   // instant: a smooth scroll gets cancelled when the new page replaces the old one
     app.innerHTML = '<div class="skel" aria-label="Loading"><span class="shimmer sk-h"></span><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer short"></span><div class="sk-cards"><span></span><span></span><span></span></div></div>';
     const views = { '': home, questions, q: question, topic, topics, t: tguide, books, read, search: () => search(a.join('/')), about, lib: () => library(a),
-      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), spar: () => spar(a.join('/')), debates, d: debate, ours, videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
+      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), spar: () => spar(a.join('/')), debates, d: debate, ours, arsenal: () => arsenal(a[0]), videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
     const rid0 = renderId;
     Promise.resolve((views[name] || notFound)(...a)).then(() => { if (rid0 === renderId && ['q', 'd', 't', 'hard', 'faith', 'compare'].includes(name) && a.length) app.insertAdjacentHTML('beforeend', '<p class="report-row">' + reportLink() + '</p>'); }).catch(e => {
       app.innerHTML = '<h1>Something went wrong</h1><p class="muted">' + esc(e.message) + '</p>';

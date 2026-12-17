@@ -42,6 +42,7 @@ SECTIONS = [
     ("ask", "Ask the AI", "Ask anything about Christianity, Islam and Judaism and get a straight answer from the Bible, the Quran, the hadith and the Talmud, with every passage linked."),
     ("spar", "Debate bot", "In a debate right now? Paste what they said and get a short reply to say out loud, the comeback to expect, and a question to throw back. Orthodox, Catholic, Protestant, Sunni, Shia or Jewish."),
     ("ours", "Our recent debates", "Our live debates on TikTok, broken down point by point: what was argued, how we answered, the passages, and where we slipped."),
+    ("arsenal", "Debate arsenal", "The objections Christians hear most in debates with Muslims, with a reply to say out loud, the comebacks to expect, and questions to put back. Every reference checked."),
     ("debates", "Debates", "The arguments Christian, Muslim and Jewish apologists actually make, in every direction, tested against the texts, with the best reply and a verdict."),
     ("hard", "The hard questions", "Women, slaves and captives, apostasy, holy war, child marriage and harsh punishments: the texts critics quote from each faith, in full, with how believers read them."),
     ("quiz", "Quiz", "How well do you know Christianity, Islam and Judaism? Easy, intermediate or hard, 10, 20 or 30 questions, straight from the scriptures."),
@@ -91,6 +92,16 @@ try:
     for d in ours["debates"]:
         secs = [("Summary", [d["summary"]])] + [(x["title"], ["Their argument: " + x["claim"], "Our answer: " + x["answer"]]) for x in d["exchanges"]]
         pages.append(("ours/" + d["id"], d["title"] + " · Our debate", d["summary"][:300], secs, "article"))
+except FileNotFoundError:
+    pass
+
+try:
+    ar = J("content", "arsenal.json")
+    for i, (path, title, desc, secs, kind) in enumerate(pages):
+        if path == "arsenal":
+            secs = [(e["claim"], [e["say"]] + ["If they say: " + b["they"] + " Then: " + b["you"] for b in e["back"]] + ["Texts: " + ", ".join(e["refs"])]) for e in ar["defence"]] + \
+                   [("Ask them: " + e["ask"], [e["why"]] + ["Texts: " + ", ".join(e["refs"])]) for e in ar["attack"]]
+            pages[i] = (path, title, desc, secs, kind)
 except FileNotFoundError:
     pass
 

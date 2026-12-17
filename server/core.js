@@ -407,6 +407,28 @@ Then say: one or two sentences.
 Rules: no headings, no bullet lists, no bold, no bracketed citation numbers, no "what to admit" section, no essay. Fierce but never insulting: no swearing, no mocking the person. Accuracy over everything: never invent or misquote a verse, hadith or source, and if you are not sure of a reference, leave it out. Use get_passage at most once or twice, only to confirm a key reference, then answer. If their claim is simply true, say so plainly and give the best honest response from the reader's side. Apply the same honesty standard whichever side the reader defends.`;
 }
 
+/* ---------- debate arsenal: prepared answers the debate bot sees first (content/arsenal.json) ---------- */
+const STOP = new Set("the and you how can not but for are was his him who why say what's that this with what your have from they there their then than about because would could should does did were been being which when where will just like only also into said says jesus".split(" "));
+async function arsenalNotes(site, text) {
+  const a = await site.get("content/arsenal.json").catch(() => null);
+  if (!a) return "";
+  const t = norm(String(text || ""));
+  const words = [...new Set(t.match(/[a-z0-9']{3,}/g) || [])].filter(w => !STOP.has(w));
+  const score = e => {
+    const tags = norm(e.tags + " " + e.id.replace(/-/g, " ")), head = norm(e.claim || e.ask);
+    let s = 0;
+    for (const w of words) { if (tags.includes(w)) s += 3; if (head.includes(w)) s += 2; }
+    for (const r of e.refs) if (t.includes(norm(r).replace(/^(sahih al-|sahih |sunan abi |jami' at-)/, "").replace("abi dawud", "dawud"))) s += 5;
+    return s;
+  };
+  const all = [...a.defence.map(e => ({ e, k: "Their objection" })), ...a.attack.map(e => ({ e, k: "A question to put to them" }))];
+  const top = all.map(x => ({ ...x, s: score(x.e) })).filter(x => x.s >= 5).sort((x, y) => y.s - x.s).slice(0, 2);
+  if (!top.length) return "";
+  return "Prepared notes from the site's debate arsenal (checked references; use them if they fit, in your own spoken words, and still answer what was actually said):\n\n" +
+    top.map(({ e, k }) => k + ": " + (e.claim || e.ask) + "\nAnswer: " + (e.say || e.why) +
+      e.back.map(b => "\nIf they say: " + b.they + " Then: " + b.you).join("") + "\nReferences: " + e.refs.join(", ")).join("\n\n");
+}
+
 /* ---------- one turn ---------- */
 // emit(event) sends one event to the browser. client is an Anthropic client (injectable for tests).
 export async function chatTurn({ body, siteUrl, emit, client = new Anthropic() }) {
@@ -429,6 +451,10 @@ export async function chatTurn({ body, siteUrl, emit, client = new Anthropic() }
   const DEBATE = body.debate && !body.trainer ? debatePrompt(body.debate.side) : "";
   const sys = DEBATE ? SYSTEM + DEBATE : body.voice === true && !body.trainer ? system + VOICE : system;
   const maxRounds = DEBATE ? 2 : MAX_TOOL_ROUNDS;
+  if (DEBATE && ["orthodox", "catholic", "protestant"].includes(body.debate.side)) {
+    const notes = await arsenalNotes(site, last.content);
+    if (notes) messages[messages.length - 1].content.unshift({ type: "text", text: notes });
+  }
   if (body.trainer) messages[messages.length - 1].content[1].text = "The reader's argument (or 'START' to make your opening challenge): " + last.content;
 
   const run = async (name, input) => {
@@ -544,4 +570,4 @@ export function limited(ip, perMinute = 6) {
   return hits.length > perMinute;
 }
 
-export const _test = { getPassage, getOriginal, searchTexts, findTopic, makeSite };
+export const _test = { arsenalNotes, getPassage, getOriginal, searchTexts, findTopic, makeSite };
