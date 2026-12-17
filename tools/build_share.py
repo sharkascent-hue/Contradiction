@@ -1,45 +1,155 @@
-"""Build small share pages (q/<slug>/, d/<id>/, hard/<id>/) with titles, descriptions and preview images,
-plus sitemap.xml. Each page sends the reader on to the full page in the app.
-Run from the site folder after editing content/:  python3 tools/build_share.py .
-Set INDEX = True once the site may be listed by search engines."""
-import json, os, sys, html, shutil
-INDEX = False
+"""Build a real, indexable page for every section and every question, debate and hard question.
+
+Each page is a copy of index.html (the full app) with its own address, title, description,
+canonical link and preview tags, plus the page's text written into the HTML so search engines
+can read it without running JavaScript. When the app starts on one of these addresses it shows
+that page (app.js reads the path when there is no #). Also writes sitemap.xml, robots.txt and
+404.html (any other address still opens the right page in the app).
+
+Run from the site folder after editing content/ or index.html (tools/bump.sh runs it):
+    python3 tools/build_share.py .
+"""
+import json, os, sys, html, re, shutil, datetime
+
 SITE = "https://www.contradictionai.com/"
 root = sys.argv[1] if len(sys.argv) > 1 else "."
 J = lambda *p: json.load(open(os.path.join(root, *p), encoding="utf-8"))
-pages = []
+e = lambda s: html.escape(str(s), quote=True)
+TODAY = datetime.date.today().isoformat()
+
+
+def flat(x):
+    """All the text in a content block, in order (lists of strings, nested lists, dicts)."""
+    if isinstance(x, str):
+        return [x]
+    if isinstance(x, list):
+        return [t for i in x for t in flat(i)]
+    if isinstance(x, dict):
+        return [t for v in x.values() for t in flat(v)]
+    return []
+
+
+def clean(s):
+    s = re.sub(r"\*\*(.+?)\*\*", r"\1", s)
+    s = re.sub(r"\[\[[^|\]]+\|([^\]]+)\]\]", r"\1", s)
+    return s.strip()
+
+
+# ---------- the pages ----------
+pages = []   # (path without slashes, title, description, [(heading, [paragraphs])], type)
+
+SECTIONS = [
+    ("ask", "Ask the AI", "Ask anything about Christianity, Islam and Judaism and get a straight answer from the Bible, the Quran, the hadith and the Talmud, with every passage linked."),
+    ("spar", "Debate bot", "In a debate right now? Paste what they said and get a short reply to say out loud, the comeback to expect, and a question to throw back. Orthodox, Catholic, Protestant, Sunni, Shia or Jewish."),
+    ("ours", "Our recent debates", "Our live debates on TikTok, broken down point by point: what was argued, how we answered, the passages, and where we slipped."),
+    ("debates", "Debates", "The arguments Christian, Muslim and Jewish apologists actually make, in every direction, tested against the texts, with the best reply and a verdict."),
+    ("hard", "The hard questions", "Women, slaves and captives, apostasy, holy war, child marriage and harsh punishments: the texts critics quote from each faith, in full, with how believers read them."),
+    ("quiz", "Quiz", "How well do you know Christianity, Islam and Judaism? Easy, intermediate or hard, 10, 20 or 30 questions, straight from the scriptures."),
+    ("faiths", "Compare the faiths", "What Christianity, Islam and Judaism each believe about God, Jesus, scripture, salvation and the afterlife, side by side, in their own words."),
+    ("books", "Read the texts", "Read the Bible in several editions, the Quran with translations and the Hebrew Bible, with the original Hebrew, Greek and Arabic."),
+    ("lib", "Library", "The source texts beyond the scriptures: creeds and catechisms, the Church Fathers, Sunni and Shia hadith, Quran commentaries, the Mishnah and Talmud."),
+    ("talk", "Learn about your faith", "Talk to a priest, an imam or a rabbi about your faith, your doubts and your questions, out loud or by typing."),
+    ("trainer", "Debate trainer", "Argue your side against an AI opponent from another faith and get scored out of 10."),
+    ("videos", "Watch recent debates", "The newest debate videos from Christian, Muslim and Jewish channels, with the AI's take on the claims."),
+    ("debaters", "The debaters", "David Wood, Sam Shamoun, Mohammed Hijab, Shabir Ally, Tovia Singer and more: their channels and main arguments."),
+    ("stories", "Same story, side by side", "Adam, Noah, Abraham, Moses, Mary and Jesus in the Bible and the Quran, with the differences."),
+    ("prophecies", "Prophecies", "The prophecies each faith points to, the passages, and how the other faiths read them."),
+    ("timeline", "Timeline", "When the scriptures were written and when the key events happened in Christianity, Islam and Judaism."),
+    ("parallel", "Compare editions", "One passage in every translation on the site, with the original Hebrew, Greek or Arabic."),
+    ("topics", "Topics and tools", "Every topic on the site: stories, prophecies, the timeline, translations and more."),
+    ("about", "Why Contradiction AI", "Why we built Contradiction AI: the same standard for every faith, the actual texts, and answers you can check."),
+    ("contact", "Contact us", "Questions, corrections, ideas for debates or topics. We read everything. Email info@contradictionai.com."),
+    ("sources", "Sources and copyright", "Where every text on the site comes from and the licence it carries."),
+    ("privacy", "Privacy", "What Contradiction AI stores and sends, and what it never does."),
+    ("terms", "Terms", "The terms of use for Contradiction AI."),
+]
+for path, title, desc in SECTIONS:
+    pages.append((path, title, desc, [], "website"))
+
+FAITHS = [("christianity", "Christianity", "About 2.4 billion people. One God as Father, Son and Holy Spirit, and Jesus as God made man, who died and rose again. Orthodox, Catholic and Protestant."),
+          ("islam", "Islam", "About 1.9 billion people. One God, Allah, whose final revelation is the Quran, given to Muhammad, the last prophet. Sunni and Shia."),
+          ("judaism", "Judaism", "One God and his covenant with Israel, the Torah and the Hebrew Bible read with the Talmud. Orthodox, Conservative and Reform.")]
+for slug, name, desc in FAITHS:
+    pages.append(("faith/" + slug, name + ": beliefs, scripture and answers", desc, [], "article"))
+
 for f in ("questions.json", "disputes.json", "questions2.json"):
     for q in J("content", f)["questions"]:
-        body = " ".join(s["h"] for s in q["sections"])
-        pages.append(("q/" + q["slug"], q["title"], q["short"], body))
+        secs = [(s.get("h", ""), [clean(t) for t in flat(s.get("body", []))]) for s in q["sections"]]
+        pages.append(("q/" + q["slug"], q["title"], q["short"], secs, "article"))
+
 for a in J("content", "debates.json")["arguments"]:
-    pages.append(("d/" + a["id"], a["title"], a["argument"][:300], a.get("assessment", "")[:400]))
+    secs = [("The argument", [a.get("argument", "")]), ("The response", [a.get("response", "")]), ("Assessment", [a.get("assessment", "")])]
+    pages.append(("d/" + a["id"], a["title"], (a.get("argument") or "")[:300], secs, "article"))
+
 for t in J("content", "hard.json")["topics"]:
-    pages.append(("hard/" + t["id"], t["title"], t["short"], " ".join(r for f in t["faiths"].values() for r, _ in f["texts"])))
-for d in ("q", "d", "hard"):
+    secs = [({"christian": "Christianity", "muslim": "Islam", "jewish": "Judaism"}.get(k, k), [clean(x) for x in flat(v.get("answer", ""))] + ["Texts: " + ", ".join(r for r, _ in v.get("texts", []))])
+            for k, v in t["faiths"].items()]
+    pages.append(("hard/" + t["id"], t["title"], t["short"], secs, "article"))
+
+try:
+    ours = J("content", "ours.json")
+    for d in ours["debates"]:
+        secs = [("Summary", [d["summary"]])] + [(x["title"], ["Their argument: " + x["claim"], "Our answer: " + x["answer"]]) for x in d["exchanges"]]
+        pages.append(("ours/" + d["id"], d["title"] + " · Our debate", d["summary"][:300], secs, "article"))
+except FileNotFoundError:
+    pass
+
+# ---------- write them ----------
+tpl = open(os.path.join(root, "index.html"), encoding="utf-8").read()
+tpl = re.sub(r"\s*<!--page:start-->.*?<!--page:end-->", "", tpl, flags=re.S)       # remove the home page's own block before copying
+
+
+def head_for(path, title, desc, kind):
+    url = SITE + (path + "/" if path else "")
+    full = title if path == "" else title + " · Contradiction AI"
+    return (f'<!--page:start--><title>{e(full)}</title>\n<meta name="description" content="{e(desc[:300])}">\n'
+            f'<link rel="canonical" href="{url}">\n<meta property="og:title" content="{e(title)}">\n'
+            f'<meta property="og:description" content="{e(desc[:300])}">\n<meta property="og:url" content="{url}">\n'
+            f'<meta property="og:type" content="{kind}"><!--page:end-->')
+
+
+def body_for(title, desc, secs, links=None):
+    out = [f'<!--page:start--><div class="prerender"><h1>{e(title)}</h1><p>{e(desc)}</p>']
+    for h, paras in secs:
+        if h:
+            out.append(f"<h2>{e(h)}</h2>")
+        out += [f"<p>{e(p)}</p>" for p in paras if p]
+    if links:
+        out.append("<ul>" + "".join(f'<li><a href="/{p}/">{e(t)}</a></li>' for p, t in links) + "</ul>")
+    out.append("</div><!--page:end-->")
+    return "".join(out)
+
+
+def make(path, title, desc, secs, kind, links=None, base=True):
+    h = tpl
+    h = re.sub(r"<title>.*?</title>\s*", "", h, count=1, flags=re.S)
+    h = re.sub(r'<meta name="description"[^>]*>\s*', "", h, count=1)
+    h = re.sub(r'<meta property="og:(title|description|type)"[^>]*>\s*', "", h)
+    h = h.replace('<meta name="robots" content="noindex">', '<meta name="robots" content="index, follow">')
+    h = h.replace("<head>\n", "<head>\n" + ('<base href="/">\n' if base else "") + head_for(path, title, desc, kind) + "\n", 1)
+    h = h.replace('<div class="boot"><span class="mark spin"></span></div>', '<div class="boot"><span class="mark spin"></span></div>' + body_for(title, desc, secs, links), 1)
+    return h
+
+
+for d in ("q", "d", "hard", "ours", "faith"):
     shutil.rmtree(os.path.join(root, d), ignore_errors=True)
-e = lambda s: html.escape(s, quote=True)
-for path, title, desc, body in pages:
-    out = os.path.join(root, path); os.makedirs(out, exist_ok=True)
-    url = SITE + path + "/"
-    open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(title)} · Contradiction AI</title>
-<meta name="description" content="{e(desc[:300])}">
-<meta name="robots" content="{'index, follow' if INDEX else 'noindex'}">
-<link rel="canonical" href="{url}">
-<meta property="og:type" content="article"><meta property="og:site_name" content="Contradiction AI">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">
-<meta property="og:url" content="{url}"><meta property="og:image" content="{SITE}brand/share.jpg">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" href="../../brand/favicon.png">
-<script>location.replace("../../#/{path}");</script>
-</head><body style="font:16px/1.6 Georgia,serif;max-width:640px;margin:40px auto;padding:0 16px;background:#F6EFE2;color:#1A120B">
-<h1>{e(title)}</h1><p>{e(desc)}</p><p>{e(body[:600])}</p>
-<p><a href="../../#/{path}">Read it on Contradiction AI</a></p></body></html>
-""")
-urls = ["", "#/ask"] + [p[0] + "/" for p in pages]
+for path, title, desc, secs, kind in pages:
+    out = os.path.join(root, path)
+    os.makedirs(out, exist_ok=True)
+    open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(make(path, title, desc, secs, kind))
+
+# the home page: same file, with its own tags and a list of every section for crawlers
+home_links = [(p, t) for p, t, _ in SECTIONS] + [("faith/" + s, n) for s, n, _ in FAITHS]
+home = make("", "Contradiction AI · Christianity, Islam and Judaism, tested on the texts",
+            "Ask anything about Christianity, Islam and Judaism. See what each faith believes, where they disagree, and the actual passages in the Bible, Quran, hadith and Talmud.",
+            [], "website", home_links, base=False)
+open(os.path.join(root, "index.html"), "w", encoding="utf-8").write(home)
+# any other address: open the app there (404 status, so it is not indexed)
+open(os.path.join(root, "404.html"), "w", encoding="utf-8").write(
+    make("", "Page not found · Contradiction AI", "This page could not be found.", [], "website").replace('<meta name="robots" content="index, follow">', '<meta name="robots" content="noindex">'))
+
+urls = [""] + [p for p, *_ in pages]
 open(os.path.join(root, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    "".join(f"  <url><loc>{SITE}{u}</loc></url>\n" for u in urls if "#" not in u) + "</urlset>\n")
-open(os.path.join(root, "robots.txt"), "w").write(("User-agent: *\nAllow: /\n" if INDEX else "User-agent: *\nDisallow: /\n") + f"Sitemap: {SITE}sitemap.xml\n")
-print(len(pages), "share pages")
+    "".join(f"  <url><loc>{SITE}{u + '/' if u else ''}</loc><lastmod>{TODAY}</lastmod></url>\n" for u in urls) + "</urlset>\n")
+open(os.path.join(root, "robots.txt"), "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE}sitemap.xml\n")
+print(len(pages), "pages")

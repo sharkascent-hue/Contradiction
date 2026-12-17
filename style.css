@@ -1221,3 +1221,7 @@ body.chatting .side-contact, body.on-contact .side-contact { display: none; }
 .spar-head { display: grid; gap: 6px; }
 .spar-sides { margin: 0; flex-wrap: wrap; }
 .spar-sides .chip[aria-pressed=true] { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: var(--brand-ink); border-color: transparent; }
+
+/* text written into each page for search engines; the app replaces it when it starts */
+.prerender { max-width: 760px; margin: 24px auto; padding: 0 4px; }
+.prerender h1 { margin-bottom: .3em; }

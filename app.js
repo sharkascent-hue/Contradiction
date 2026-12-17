@@ -2525,6 +2525,14 @@
     }
     const top = document.querySelector('.top');
     window.addEventListener('scroll', () => top.classList.toggle('scrolled', scrollY > 4), { passive: true });
+    // Real page addresses (/debates/, /q/is-jesus-god/ ...): show that page, and keep in-app links on the same page.
+    const pathRoute = location.pathname.replace(/^\/+|\/+$/g, '').replace(/(^|\/)index\.html$/, '');
+    if (!location.hash && pathRoute) history.replaceState(null, '', location.pathname + location.search + '#/' + pathRoute);
+    document.addEventListener('click', e => {
+      const a = e.target.closest('a[href^="#"]');
+      if (!a || e.defaultPrevented || location.pathname === '/' || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+      e.preventDefault(); location.hash = a.getAttribute('href');
+    });
     route();
   }).catch(e => { app.innerHTML = '<h1>Could not load the site</h1><p class="muted">' + esc(e.message) + '</p>'; });
 })();
