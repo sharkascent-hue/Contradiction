@@ -1767,7 +1767,8 @@
       const user = '<div class="msg user"><div class="bubble">' + esc(text) + '</div></div>';
       msgs.insertAdjacentHTML('beforeend', user + '<div class="msg bot">' + avatar('all') + '<div class="card"><div class="ai-text"><span class="typing"><i></i><i></i><i></i></span></div><p class="ai-status"></p></div></div>');
       const bot = msgs.lastElementChild, card = bot.querySelector('.card'); bot.previousElementSibling.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      const a = await aiTurn(text, card, { log: sparLog, extra: { debate: { side: sparSide } } }).catch(() => '');
+      const ok = await probeAI(); if (!ok) { card.querySelector('.ai-text').innerHTML = '<p>The debate bot is not available right now. Please try again in a minute.</p>'; }
+      const a = ok ? await aiTurn(text, card, { log: sparLog, extra: { debate: { side: sparSide } } }).catch(() => '') : '';
       sparLog.push({ q: text, a, html: user + bot.outerHTML }); if (sparLog.length > 20) sparLog.shift();
     };
     bindAsk(go);
