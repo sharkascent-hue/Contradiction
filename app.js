@@ -2248,6 +2248,7 @@
       d.debates.map(x => '<article class="ours-card" id="ours-' + esc(x.id) + '"><span class="eyebrow"><i class="dot ' + esc(x.faith) + '"></i> ' + esc(x.date) + ' · ' + esc(x.where) + '</span>' +
         '<h2>' + esc(x.title) + '</h2><p>' + rich(x.summary) + '</p>' +
         (x.clips ? '<p class="small ours-clips">▶ ' + esc(x.clips) + '</p>' : '') +
+        ((x.videos || []).length ? '<div class="ours-vids">' + x.videos.map(v => '<div class="tt-embed"><iframe src="https://www.tiktok.com/player/v1/' + encodeURIComponent(v.tiktok) + '?music_info=1&description=1" title="Watch on TikTok" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe><a class="small" href="' + esc(v.url) + '" target="_blank" rel="noopener">Open on TikTok ↗</a></div>').join('') + '</div>' : '') +
         x.exchanges.map(e => '<details class="acc"><summary>' + esc(e.title) + '</summary><div class="acc-body">' +
           '<section class="sec v-' + esc(x.faith) + '"><span class="tag">Their argument</span><p>' + rich(e.claim) + '</p></section>' +
           '<section class="sec v-christian"><span class="tag">Our answer</span><p>' + rich(e.answer) + '</p></section>' + refs(e.texts) +
