@@ -1192,3 +1192,19 @@ body.chatting .almlab-credit-row { display: none; }
 @keyframes side-in { from { opacity: 0; translate: 40px 0; } to { opacity: 1; translate: 0 0; } }
 body.chatting .side-contact, body.on-contact .side-contact { display: none; }
 @media (min-width: 860px) { .side-contact { display: none; } }
+
+/* our debates, socials, sign-up */
+.social-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
+.social-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; border: 1.5px solid var(--brand); color: var(--brand-2) !important; font-weight: 600; text-decoration: none !important; background: var(--surface, #fffaf1); transition: background .2s, color .2s; }
+.social-btn:hover { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: var(--brand-ink) !important; border-color: transparent; }
+:root[data-mode=dark] .social-btn { color: #E7C28A !important; }
+.ours-card { margin: 22px 0; padding: 18px 18px 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface, #fffaf1); }
+.ours-card h2 { margin: 6px 0 8px; }
+.ours-clips { color: var(--brand-2); font-weight: 600; }
+:root[data-mode=dark] .ours-clips { color: #E7C28A; }
+.oursband { margin: 28px 0; padding: 22px 20px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(135deg, rgba(156,107,52,.13), rgba(111,69,32,.05)); }
+.oursband h2 { margin: 6px 0; }
+.signup { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }
+.signup label { display: grid; gap: 2px; margin-bottom: 8px; }
+.signup-row { display: flex; gap: 8px; }
+.signup-row input { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }

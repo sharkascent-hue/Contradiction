@@ -374,6 +374,22 @@
         '<p class="vod-en"><span class="shimmer"></span><span class="shimmer short"></span></p><span class="vod-ref">' + esc(ref) + '</span></a>').join('') + '</div></section>';
   }
   const scriptBand = () => '<div class="script-band" aria-hidden="true"><span lang="he" dir="rtl">בְּרֵאשִׁית בָּרָא אֱלֹהִים</span><b>◆</b><span lang="el">Ἐν ἀρχῇ ἦν ὁ λόγος</span><b>◆</b><span lang="ar" dir="rtl">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</span></div>';
+  const oursBand = () => '<section class="oursband"><div><span class="tag">From our channel</span><h2>Our recent debates</h2><p>Live debates on TikTok, broken down point by point, with every passage and the slips we made too.</p>' +
+      '<a class="btn brand" href="#/ours">See our debates →</a></div>' + socialRow([['TikTok', 'https://www.tiktok.com/@contradictionai'], ['Instagram', 'https://www.instagram.com/contradictionai'], ['YouTube', 'https://www.youtube.com/@contradictionai']]) +
+    '<form class="signup"><label for="su-email"><strong>Get the question of the day</strong><span class="small muted">One email, now and then. No spam.</span></label><div class="signup-row"><input id="su-email" name="email" type="email" required placeholder="Your email" autocomplete="email"><button class="btn brand" type="submit">Sign up</button></div><p class="small muted signup-note" hidden></p></form></section>';
+  function bindSignup() {
+    const f = app.querySelector('form.signup'); if (!f) return;
+    f.addEventListener('submit', e => {
+      e.preventDefault(); const note = f.querySelector('.signup-note'), key = (SITE_CFG.web3formsKey || '').trim(), btn = f.querySelector('button');
+      note.hidden = false; if (!key) { note.textContent = 'Sign-up is not available right now.'; return; }
+      btn.disabled = true; note.textContent = 'Signing you up…';
+      fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ access_key: key, subject: '[Contradiction AI] New email sign-up', from_name: 'Contradiction AI website', email: f.email.value, message: 'Please add this address to the question-of-the-day list: ' + f.email.value, botcheck: '' }) })
+        .then(r => r.json()).then(j => { if (!j.success) throw new Error(); f.reset(); note.textContent = 'You are signed up. God bless!'; })
+        .catch(() => { note.textContent = 'That did not go through. Please try again, or email info@contradictionai.com.'; })
+        .finally(() => { btn.disabled = false; });
+    });
+  }
   function home() {
     document.title = 'Contradiction AI · Christianity, Islam and Judaism, tested on the texts';
     const disputes = C.questions.filter(isDispute), day = Math.floor(Date.now() / 864e5), qd = disputes[day % disputes.length];
@@ -395,14 +411,14 @@
         '<a href="#/debaters" class="arena-card"><span class="arena-ico">🎙</span><strong>The debaters</strong><span>Wood, Shamoun, Hijab, Ally, Singer and more: their channels and arguments.</span></a>' +
         '<a href="#/videos" class="arena-card"><span class="arena-ico">▶</span><strong>Watch recent debates</strong><span>The newest videos, with the AI\'s take.</span></a>' +
         '<a href="#/trainer" class="arena-card"><span class="arena-chars">' + charSvg('elias', 40) + charSvg('yusuf', 40) + charSvg('avraham', 40) + '</span><strong>Debate trainer</strong><span>Argue against an AI opponent. Scored out of 10.</span></a></div></section>' +
-      '<section class="hardband"><div><span class="tag">No softening</span><h2>The hard questions</h2><p>Women, slaves and captives, apostasy, holy war, child marriage, harsh punishments: the texts critics quote, in full, for all three faiths.</p>' +
+      oursBand() + '<section class="hardband"><div><span class="tag">No softening</span><h2>The hard questions</h2><p>Women, slaves and captives, apostasy, holy war, child marriage, harsh punishments: the texts critics quote, in full, for all three faiths.</p>' +
         '<a class="btn" href="#/hard">Read the hard questions →</a></div><ul>' + (HQ ? HQ.topics : []).map(t => '<li><a href="#/hard/' + t.id + '">' + esc(t.title) + '</a></li>').join('') + '</ul></section>' +
       '<section class="quizband"><div><span class="tag">Test yourself</span><h2>How well do you know them?</h2><p>Easy, intermediate or hard. 10, 20 or 30 questions, never the same twice.</p></div><div class="qb-row">' +
         [['christianity', 'christian', 'Christianity'], ['islam', 'muslim', 'Islam'], ['judaism', 'jewish', 'Judaism'], ['all', 'mixed', 'All three']].map(([id, k, n]) => '<a class="qb ' + k + '" href="#/quiz/' + id + '"><span>' + (GLYPH[k] || '?') + '</span>' + n + '</a>').join('') + '</div></section>' +
       factCard() + scriptBand() +
       '<div class="section-head"><h2>Go deeper</h2></div><div class="tools-strip">' + [['#/parallel', 'Compare editions', 'One verse in every translation and the original'], ...EXPLORE.filter(e => !/debate|Shamoun/i.test(e[1]))].map(([h, t, d]) => '<a href="' + h + '"><strong>' + t + '</strong><span>' + d + '</span></a>').join('') + '</div>' +
       '<div class="section-head"><h2>Read the texts</h2><a href="#/search">Search everything →</a></div>' + readGrid();
-    bindAsk();
+    bindAsk(); bindSignup();
     loadDebates().then(d => {
       const f = document.getElementById('arena-feature'), n = document.getElementById('deb-count');
       if (n) n.textContent = d.arguments.length;
@@ -1890,7 +1906,7 @@
 
 
   /* ---------- page headers: each section has its own colour and mark ---------- */
-  const HERO = { talkbot: ['🎙', 'Talk'], sources: ['©', 'Sources'], contact: ['✉', 'Contact'], quiz: ['?', 'Quiz'], compare: ['⇄', 'Compare'], hard: ['⚖', 'No softening'], debates: ['⚔', 'Debates'], trainer: ['🎙', 'Train'], videos: ['▶', 'Watch'], stories: ['📜', 'Stories'], prophecies: ['🔮', 'Prophecy'],
+  const HERO = { ours: ['🎙', 'Our debates'], talkbot: ['🎙', 'Talk'], sources: ['©', 'Sources'], contact: ['✉', 'Contact'], quiz: ['?', 'Quiz'], compare: ['⇄', 'Compare'], hard: ['⚖', 'No softening'], debates: ['⚔', 'Debates'], trainer: ['🎙', 'Train'], videos: ['▶', 'Watch'], stories: ['📜', 'Stories'], prophecies: ['🔮', 'Prophecy'],
     translations: ['✎', 'Words'], timeline: ['⏳', 'History'], shamoun: ['🗣', 'Debater'], explore: ['✦', 'Explore'] };
   const hero = (kind, title, lede, extra, eyebrow) => '<section class="hero-page hp-' + kind + '" data-mark="' + (HERO[kind] || ['', ''])[0] + '"><span class="hp-eyebrow">' + (eyebrow || (HERO[kind] || ['', ''])[1]) + '</span><h1>' + esc(title) + '</h1>' +
     (lede ? '<p>' + esc(lede) + '</p>' : '') + (extra || '') + '</section>';
@@ -2213,6 +2229,37 @@
     if (ep) try { const r = await fetch(ep + (ep.includes('?') ? '&' : '?') + 'videos'); if (r.ok) { const j = await r.json(); if (j.videos && j.videos.length) return j; } } catch (e) {}
     return getJSON('content/videos.json').catch(() => ({ videos: [] }));
   };
+  /* ---------- our own debates (content/ours.json) and where to follow us ---------- */
+  const SOCIAL_SVG = {
+    TikTok: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16.6 5.8A4.3 4.3 0 0 1 15.5 3h-3.1v12.4a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.7a5.7 5.7 0 1 0 4.9 5.7V9.1a7.4 7.4 0 0 0 4.3 1.4V7.4a4.3 4.3 0 0 1-3.2-1.6z"/></svg>',
+    Instagram: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
+    YouTube: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M22 8.2a3 3 0 0 0-2.1-2.1C18 5.6 12 5.6 12 5.6s-6 0-7.9.5A3 3 0 0 0 2 8.2 31 31 0 0 0 1.6 12 31 31 0 0 0 2 15.8a3 3 0 0 0 2.1 2.1c1.9.5 7.9.5 7.9.5s6 0 7.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .4-3.8 31 31 0 0 0-.4-3.8zM10 15.1V8.9l5.2 3.1z"/></svg>',
+    Facebook: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M14 8.5V6.8c0-.8.2-1.3 1.4-1.3H17V2.6c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2H8.2v3.3h2.6V21H14v-9.2h2.6l.4-3.3z"/></svg>'
+  };
+  const socialRow = list => '<div class="social-row">' + list.map(([n, u]) => '<a class="social-btn" href="' + esc(u) + '" target="_blank" rel="noopener" aria-label="' + esc(n) + '">' + (SOCIAL_SVG[n] || '') + '<span>' + esc(n) + '</span></a>').join('') + '</div>';
+  let OURS = null;
+  const loadOurs = () => OURS ? Promise.resolve(OURS) : getJSON('content/ours.json').then(d => (OURS = d));
+  async function ours(id) {
+    document.title = 'Our recent debates · Contradiction AI';
+    const rid = renderId, d = await loadOurs();
+    if (rid !== renderId) return;
+    const refs = list => { const t = (list || []).map(ref => ({ ref, why: '', kind: refKind(ref) })); return t.length ? groupsHtml([...new Set(t.map(x => x.kind))].map(k => [k, t.filter(x => x.kind === k)])) : ''; };
+    app.innerHTML = hero('ours', 'Our recent debates', d.intro) + socialRow(d.socials) +
+      d.debates.map(x => '<article class="ours-card" id="ours-' + esc(x.id) + '"><span class="eyebrow"><i class="dot ' + esc(x.faith) + '"></i> ' + esc(x.date) + ' · ' + esc(x.where) + '</span>' +
+        '<h2>' + esc(x.title) + '</h2><p>' + rich(x.summary) + '</p>' +
+        (x.clips ? '<p class="small ours-clips">▶ ' + esc(x.clips) + '</p>' : '') +
+        x.exchanges.map(e => '<details class="acc"><summary>' + esc(e.title) + '</summary><div class="acc-body">' +
+          '<section class="sec v-' + esc(x.faith) + '"><span class="tag">Their argument</span><p>' + rich(e.claim) + '</p></section>' +
+          '<section class="sec v-christian"><span class="tag">Our answer</span><p>' + rich(e.answer) + '</p></section>' + refs(e.texts) +
+          '<p><a class="btn brand" href="#/ask/' + encodeURIComponent('Test both sides of this argument: ' + e.title + '. ' + e.claim) + '">Ask the AI to judge this →</a></p></div></details>').join('') +
+        (x.slips ? '<details class="plain"><summary>Where we slipped</summary><p class="small">' + rich(x.slips) + '</p></details>' : '') +
+        (x.conduct ? '<details class="plain"><summary>How the debate was run</summary><p class="small">' + rich(x.conduct) + '</p></details>' : '') +
+        '</article>').join('') +
+      '<p class="status">Our own debates, written up by us. Every passage links to the text so you can check it, and the AI can test either side.</p>';
+    fillQuotes(app);
+    if (id) { const el = document.getElementById('ours-' + id); if (el) el.scrollIntoView({ block: 'start' }); }
+  }
+
   async function videos() {
     document.title = 'Recent debates · Contradiction AI';
     const rid = renderId;
@@ -2384,7 +2431,7 @@
   /* ---------- routing ---------- */
   function setTr(t) { tr = t; pref[trById[t].corpus] = t; store.set('tr', t); store.set('tr-' + trById[t].corpus, t); }
   const TAB = { '': '', ask: 'ask', faiths: 'faiths', faith: 'faiths', beliefs: 'faiths', compare: 'faiths', books: 'books', read: 'books', lib: 'lib', go: 'lib',
-    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics' };
+    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', ours: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics' };
   const THEME_BG = { christian: '#F4DED6', muslim: '#E4EAD3', jewish: '#DCE4EE', '': '#F6EFE2' };
   function setFaithTheme(key) {
     const ic = document.querySelector('link[rel=icon]'), F = { christian: ['#8C2F2B', '✝'], muslim: ['#4E6B3A', '☪'], jewish: ['#3B5576', '✡'] }[key];
@@ -2411,7 +2458,7 @@
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });   // instant: a smooth scroll gets cancelled when the new page replaces the old one
     app.innerHTML = '<div class="skel" aria-label="Loading"><span class="shimmer sk-h"></span><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer short"></span><div class="sk-cards"><span></span><span></span><span></span></div></div>';
     const views = { '': home, questions, q: question, topic, topics, t: tguide, books, read, search: () => search(a.join('/')), about, lib: () => library(a),
-      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), debates, d: debate, videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
+      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), debates, d: debate, ours, videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
     const rid0 = renderId;
     Promise.resolve((views[name] || notFound)(...a)).then(() => { if (rid0 === renderId && ['q', 'd', 't', 'hard', 'faith', 'compare'].includes(name) && a.length) app.insertAdjacentHTML('beforeend', '<p class="report-row">' + reportLink() + '</p>'); }).catch(e => {
       app.innerHTML = '<h1>Something went wrong</h1><p class="muted">' + esc(e.message) + '</p>';
