@@ -1233,3 +1233,10 @@ body.chatting .side-contact, body.on-contact .side-contact { display: none; }
 .ars-tabs button { padding: .5rem .9rem; border-radius: 999px; border: 1px solid var(--line, #ddd); background: transparent; font: inherit; cursor: pointer; }
 .ars-tabs button.on { background: #1E140C; color: #F4E6C8; border-color: #1E140C; }
 .ars-cat { margin: 1.4rem 0 .4rem; }
+
+/* footer social icons */
+.foot-icons { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 6px; }
+.foot-icons .foot-ico { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid var(--brand); color: var(--brand-2) !important; background: var(--surface, #fffaf1); text-decoration: none !important; transition: background .2s, color .2s, transform .15s; }
+.foot-icons .foot-ico:hover { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: var(--brand-ink) !important; border-color: transparent; transform: translateY(-1px); }
+.foot-icons .foot-ico svg { width: 21px; height: 21px; }
+:root[data-mode=dark] .foot-icons .foot-ico { color: #E7C28A !important; background: transparent; }
