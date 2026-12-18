@@ -375,7 +375,7 @@
   }
   const scriptBand = () => '<div class="script-band" aria-hidden="true"><span lang="he" dir="rtl">בְּרֵאשִׁית בָּרָא אֱלֹהִים</span><b>◆</b><span lang="el">Ἐν ἀρχῇ ἦν ὁ λόγος</span><b>◆</b><span lang="ar" dir="rtl">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</span></div>';
   const oursBand = () => '<section class="oursband"><div><span class="tag">From our channel</span><h2>Our recent debates</h2><p>Live debates on TikTok, broken down point by point, with every passage and the slips we made too.</p>' +
-      '<a class="btn brand" href="#/ours">See our debates →</a></div>' + socialRow([['TikTok', 'https://www.tiktok.com/@contradictionai'], ['Instagram', 'https://www.instagram.com/contradictionai'], ['YouTube', 'https://www.youtube.com/@contradictionai']]) +
+      '<a class="btn brand" href="#/ours">See our debates →</a></div>' + socialRow([['TikTok', 'https://www.tiktok.com/@contradictionai'], ['Instagram', 'https://www.instagram.com/contradictionai'], ['YouTube', 'https://www.youtube.com/@contradictionai'], ['Facebook', 'https://www.facebook.com/people/Contradiction-AI/61597731150924/']]) +
     '<form class="signup"><label for="su-email"><strong>Get the question of the day</strong><span class="small muted">One email, now and then. No spam.</span></label><div class="signup-row"><input id="su-email" name="email" type="email" required placeholder="Your email" autocomplete="email"><button class="btn brand" type="submit">Sign up</button></div><p class="small muted signup-note" hidden></p></form></section>';
   function bindSignup() {
     const f = app.querySelector('form.signup'); if (!f) return;
