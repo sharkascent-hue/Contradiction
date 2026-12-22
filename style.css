@@ -466,6 +466,7 @@ p .share-btn { float: none; vertical-align: middle; margin: 0 0 0 6px; }
 .hp-prophecies { background: linear-gradient(135deg, #1E1A14, #4A3D2A 60%, #8C7550); }
 .hp-translations { background: linear-gradient(135deg, #2A2416, #5E5530 60%, #8C8450); }
 .hp-timeline { background: linear-gradient(135deg, #3f2a1d, #8b5e3c 60%, #c49a6c); }
+.hp-muhammad { background: linear-gradient(135deg, #1f2d18, #4E6B3A 60%, #7f9c66); }
 .hp-shamoun { background: linear-gradient(135deg, #1A120B, #4A2A1A); }
 .hp-explore { background: linear-gradient(135deg, #38281B, #8B5A2B 55%, #B88A52); }
 .hp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
@@ -1240,3 +1241,9 @@ body.chatting .side-contact, body.on-contact .side-contact { display: none; }
 .foot-icons .foot-ico:hover { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: var(--brand-ink) !important; border-color: transparent; transform: translateY(-1px); }
 .foot-icons .foot-ico svg { width: 21px; height: 21px; }
 :root[data-mode=dark] .foot-icons .foot-ico { color: #E7C28A !important; background: transparent; }
+
+.mh-ans { background: var(--soft, #F6EFE2); border-radius: 10px; padding: 8px 12px; }
+.mh-ans b { display: block; font-size: .78rem; letter-spacing: .03em; }
+.tl-row[id] { scroll-margin-top: 96px; }
+:root[data-mode=dark] .tl-body { background: #241A11; }
+:root[data-mode=dark] .mh-ans { background: rgba(255, 255, 255, .06); }

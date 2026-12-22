@@ -56,6 +56,7 @@ SECTIONS = [
     ("stories", "Same story, side by side", "Adam, Noah, Abraham, Moses, Mary and Jesus in the Bible and the Quran, with the differences."),
     ("prophecies", "Prophecies", "The prophecies each faith points to, the passages, and how the other faiths read them."),
     ("timeline", "Timeline", "When the scriptures were written and when the key events happened in Christianity, Islam and Judaism."),
+    ("muhammad", "The life of Muhammad", "The life of Muhammad in order, from the Quran, the hadith and Ibn Ishaq's biography, with every source linked, the disputed events marked and the Muslim answers given."),
     ("parallel", "Compare editions", "One passage in every translation on the site, with the original Hebrew, Greek or Arabic."),
     ("topics", "Topics and tools", "Every topic on the site: stories, prophecies, the timeline, translations and more."),
     ("about", "Why Contradiction AI", "Why we built Contradiction AI: the same standard for every faith, the actual texts, and answers you can check."),
@@ -102,6 +103,16 @@ try:
             secs = [(e["claim"], [e["say"]] + ["If they say: " + b["they"] + " Then: " + b["you"] for b in e["back"]] + ["Texts: " + ", ".join(e["refs"])]) for e in ar["defence"]] + \
                    [("Ask them: " + e["ask"], [e["why"]] + ["Texts: " + ", ".join(e["refs"])]) for e in ar["attack"]]
             pages[i] = (path, title, desc, secs, kind)
+except FileNotFoundError:
+    pass
+
+try:
+    mh = J("content", "muhammad.json")
+    for i, (path, title, desc, secs, kind) in enumerate(pages):
+        if path == "muhammad":
+            secs = [(x["label"] + ": " + x["title"], [clean(t) for t in x["text"]] + (["How Muslims answer: " + clean(x["muslims"])] if x.get("muslims") else [])) for x in mh["events"]] + \
+                   [(h, [clean(t)]) for h, t in mh["record"]] + [("About the sources", [clean(t) for t in mh["sources"]])]
+            pages[i] = (path, title, desc, secs, "article")
 except FileNotFoundError:
     pass
 

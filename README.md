@@ -57,6 +57,7 @@ Run `python3 tools/check_content.py .` after editing.
 | Bible | KJV with Apocrypha, World English Bible, Douay-Rheims, Brenton Septuagint, JPS 1917 Tanakh; Hebrew (Leningrad Codex), Greek NT (Byzantine, Textus Receptus), Latin Vulgate | scrollmapper/bible_databases, eBible.org |
 | Quran | English: Pickthall, Yusuf Ali, Shakir, Rodwell, Palmer, Sale. Arabic: Hafs, Warsh, Qalun, al-Duri, Shu'ba, al-Bazzi, Qunbul, al-Susi | fawazahmed0/quran-api |
 | Quran commentary | English: Jalalayn, Tanwir al-Miqbas, Asbab al-Nuzul, Ibn Kathir (abridged), Ma'arif al-Qur'an, al-Mukhtasar, Tazkirul Quran. Arabic: al-Tabari, Ibn Kathir, al-Qurtubi, al-Baghawi, al-Razi, al-Zamakhshari, al-Baydawi, al-Sa'di, Jalalayn, al-Muyassar | spa5k/tafsir_api |
+| Life of Muhammad (sira) | Ibn Ishaq in Ibn Hisham's edition: complete Arabic, English chapter titles and key passages in our own draft translation (`tools/build_sira.py`). William Muir's Life of Mahomet in English | OpenITI corpus (0225AH, Shamela0023833), CC BY-NC-SA 4.0; Muir is public domain |
 | Sunni hadith | Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta Malik, Musnad Ahmad (partial), Darimi, Riyad as-Salihin, Bulugh al-Maram, al-Adab al-Mufrad, Mishkat, Shama'il, three forty-hadith collections; Arabic and English | fawazahmed0/hadith-api, AhmedBaset/hadith-json |
 | Shia hadith | al-Kafi (8 vols), Man La Yahduruh al-Faqih (5), Tahdhib al-Ahkam (4), Nahj al-Balagha and 21 more; Arabic and English | thaqalayn-api.net |
 | Jewish texts | Mishnah and Babylonian Talmud (English and Hebrew/Aramaic), minor tractates, Jerusalem Talmud, Tosefta, Midrash, Targum, Mishneh Torah, Shulchan Arukh, medieval Bible and Mishnah commentaries, Jewish thought, Musar, liturgy, Josephus, Philo, Apocrypha | Sefaria export |
@@ -70,6 +71,7 @@ Run `python3 tools/check_content.py .` after editing.
 - Not verified: the Yusuf Ali and Shakir Quran translations, every English hadith translation (Sunni and Shia),
   and the modern Quran commentaries. They come from open datasets, but the translators' rights were not checked.
 - Jewish texts carry the licence Sefaria records for each version: CC0, public domain, CC-BY, CC-BY-SA or CC-BY-NC.
+- The Arabic Sira of Ibn Hisham comes from the OpenITI corpus under CC BY-NC-SA 4.0: credit it, no commercial use, share changes under the same licence.
   The main English Talmud and Mishneh Torah are CC-BY-NC: no commercial use.
 - Wikisource texts are public-domain works; Wikisource's own additions are CC BY-SA.
 - Left out: see `lib/skipped.json`, plus modern Bible and Quran translations, the Catechism of the Catholic Church and Vatican II.

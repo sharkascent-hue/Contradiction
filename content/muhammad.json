@@ -1,0 +1,394 @@
+{
+ "intro": "The life of Muhammad in order, from the Muslim sources: the Quran, the hadith, and Ibn Ishaq's biography, the earliest major one. Every event links to the texts.",
+ "sources": [
+  "**No biography was written in his lifetime.** Ibn Ishaq wrote about 120 to 130 years after his death, and his book survives through Ibn Hisham's edition, made some decades after that. Ibn Hisham says he left out things that were 'disgraceful to talk about' or that would distress people.",
+  "**Muslims do not treat every report the same.** Bukhari and Muslim are held to be sound. Ibn Ishaq is respected, but many of his reports do not meet the standard set for hadith. Where an event rests only on him, this page says 'Ibn Ishaq says'.",
+  "**The Quran itself tells little of the story.** It names Muhammad four times (Quran 3:144, Quran 33:40, Quran 47:2, Quran 48:29), and most of its links to events come from the hadith and the biographies.",
+  "**Dates are the traditional ones.** Those before 622 are approximate."
+ ],
+ "record": [
+  [
+   "How Muslims see him",
+   "As the last prophet (Quran 33:40) and a good example to follow (Quran 33:21, Quran 68:4). Aisha said he never struck a woman or a servant with his hand (Sahih Muslim 2328)."
+  ],
+  [
+   "What critics point to",
+   "The wars, the killing of opponents, Banu Qurayza, slavery, and the marriages to Aisha and Zaynab. See [[q/criticisms-of-muhammad|the main criticisms, with the Muslim answers]] and [[hard|the hard questions]]."
+  ],
+  [
+   "His wives",
+   "The hadith say he had nine wives at one time (Sahih al-Bukhari 5068), more than the four allowed to other Muslim men. Quran 33:50 gives him a special permission."
+  ],
+  [
+   "Is he in the Bible?",
+   "Ibn Ishaq already claimed that the Comforter of John 15:26 is Muhammad. [[q/is-muhammad-foretold-in-the-bible|See the claim tested on the text]]."
+  ]
+ ],
+ "events": [
+  {
+   "id": "birth",
+   "year": 570,
+   "label": "c. 570",
+   "phase": "before",
+   "title": "Born in Mecca, and orphaned",
+   "text": [
+    "Tradition places his birth in the Year of the Elephant (Jami' at-Tirmidhi 3619). His father Abdullah died before or soon after he was born, and his mother Amina died when he was six. His grandfather and then his uncle Abu Talib raised him. The Quran speaks of him as an orphan who was given shelter (Quran 93:6)."
+   ],
+   "sira": [
+    42,
+    43
+   ]
+  },
+  {
+   "id": "bahira",
+   "year": 582,
+   "label": "c. 582",
+   "phase": "before",
+   "title": "The monk Bahira",
+   "text": [
+    "Ibn Ishaq tells how, on a trading journey to Syria as a boy, he was recognised as a coming prophet by a Christian monk called Bahira."
+   ],
+   "sira": [
+    46
+   ],
+   "muslims": "Many Muslims accept the story as a sign. Some Muslim scholars, and most historians, doubt it. Christian writers later used the same story to claim that he learned from a monk.",
+   "disputed": 1
+  },
+  {
+   "id": "khadija",
+   "year": 595,
+   "label": "c. 595",
+   "phase": "before",
+   "title": "He marries Khadija",
+   "text": [
+    "At about twenty-five he married Khadija, a wealthy merchant who had hired him to trade for her. She was his only wife until she died, and Aisha said she was jealous of no other wife as much as of her, though she had never seen her (Sahih al-Bukhari 3818)."
+   ],
+   "sira": [
+    48
+   ]
+  },
+  {
+   "id": "hira",
+   "year": 610,
+   "label": "610",
+   "phase": "mecca",
+   "title": "The cave of Hira: the first revelation",
+   "text": [
+    "At forty (Sahih al-Bukhari 3851), while alone in the cave of Hira, he said an angel seized him, pressed him hard three times and told him to read. The words given are Quran 96:1–5. He went home shaking, and Khadija took him to her Christian cousin Waraqa, who told him it was the same angel that came to Moses (Sahih al-Bukhari 3).",
+    "One version adds that when the revelation paused he was so sad that he went several times to throw himself from the mountains, and Gabriel stopped him (Sahih al-Bukhari 6982)."
+   ],
+   "sira": [
+    56
+   ],
+   "muslims": "Many Muslim scholars reject the part about the mountains. It is introduced with the words 'as we have heard', so it has no complete chain of witnesses, even though it is found in Bukhari.",
+   "disputed": 1
+  },
+  {
+   "id": "preaching",
+   "year": 613,
+   "label": "c. 613",
+   "phase": "mecca",
+   "title": "He preaches in public",
+   "text": [
+    "After about three years he called the clans of Quraysh together from the hill of Safa and warned them of a punishment to come. His uncle Abu Lahab cursed him for it (Sahih al-Bukhari 4770). See Quran 26:214 and Quran 111:1–5."
+   ],
+   "sira": [
+    64
+   ]
+  },
+  {
+   "id": "persecution",
+   "year": 615,
+   "label": "c. 615",
+   "phase": "mecca",
+   "title": "Persecution, and the flight to Abyssinia",
+   "text": [
+    "The Muslims who had no one to protect them were beaten and tortured. Muhammad himself was once nearly strangled while praying at the Ka'ba (Sahih al-Bukhari 3856). He sent some of his followers to safety under the Christian king of Abyssinia; Ibn Ishaq counts eighty-three men in all."
+   ],
+   "sira": [
+    72,
+    73
+   ]
+  },
+  {
+   "id": "satanic-verses",
+   "year": 615,
+   "label": "c. 615",
+   "phase": "mecca",
+   "title": "The \"satanic verses\" report",
+   "text": [
+    "Some early Muslim writers, among them al-Tabari, report that he once recited words praising three goddesses of Mecca, and later said that Satan had put them on his tongue. They connect this with Quran 22:52. The emigrants came home from Abyssinia because they had heard, wrongly, that Mecca had accepted Islam.",
+    "Bukhari has only that the pagans bowed down together with him when he recited the surah of the Star (Sahih al-Bukhari 4862). Ibn Hisham's edition gives the return from Abyssinia without the story."
+   ],
+   "sira": [
+    80
+   ],
+   "muslims": "Most Muslim scholars today reject the story as false: the chains of witnesses are broken, and it goes against the belief that prophets are protected in passing on revelation. Some early scholars did accept it.",
+   "disputed": 1
+  },
+  {
+   "id": "sorrow",
+   "year": 619,
+   "label": "c. 619",
+   "phase": "mecca",
+   "title": "The year of sorrow",
+   "text": [
+    "Khadija and his uncle Abu Talib died in the same year. Abu Talib had protected him, but refused to accept Islam on his deathbed (Sahih al-Bukhari 3884). Muhammad went to Ta'if to ask for help and was driven out."
+   ],
+   "sira": [
+    98,
+    99
+   ]
+  },
+  {
+   "id": "night-journey",
+   "year": 620,
+   "label": "c. 620",
+   "phase": "mecca",
+   "title": "The Night Journey",
+   "text": [
+    "He said he was carried by night from Mecca to 'the farthest mosque' (Quran 17:1) and up through the heavens, where the five daily prayers were commanded (Sahih al-Bukhari 3887)."
+   ],
+   "sira": [
+    94,
+    95
+   ],
+   "muslims": "Most Muslims believe he travelled in body. Ibn Ishaq also reports Aisha saying that his body was not missed and that God took his spirit, a report many Muslim scholars consider weak.",
+   "disputed": 1
+  },
+  {
+   "id": "aisha",
+   "year": 620,
+   "label": "c. 620–623",
+   "phase": "mecca",
+   "title": "The marriage to Aisha",
+   "text": [
+    "The hadith say that the marriage contract was made when Aisha was six and that the marriage was consummated when she was nine (Sahih al-Bukhari 3896, Sahih al-Bukhari 5134, Sahih Muslim 1422)."
+   ],
+   "sira": [
+    260
+   ],
+   "muslims": "Many Muslim scholars accept these ages and say such marriages were normal at the time. Some modern Muslim writers argue from other reports that she was in her teens.",
+   "disputed": 1
+  },
+  {
+   "id": "hijra",
+   "year": 622,
+   "label": "622",
+   "phase": "medina",
+   "title": "The Hijra: from Mecca to Medina",
+   "text": [
+    "Quraysh planned to kill him. He left by night with Abu Bakr and hid in a cave (Quran 9:40), with a reward offered for his capture (Sahih al-Bukhari 3906). The Muslim calendar counts its years from this journey. In Medina he became the leader of a community as well as a preacher."
+   ],
+   "sira": [
+    114
+   ]
+  },
+  {
+   "id": "fighting",
+   "year": 623,
+   "label": "622–624",
+   "phase": "medina",
+   "title": "Permission to fight, and the first raids",
+   "text": [
+    "Ibn Ishaq says that until this point he had been told only to be patient and forgive; now he was permitted to fight (Quran 22:39). The first expeditions went out against the caravans of Quraysh. In one, a man was killed in a sacred month, which Quran 2:217 answers."
+   ],
+   "sira": [
+    110,
+    137
+   ],
+   "muslims": "Muslims point out that Quraysh had driven them out and taken their property, and that Quran 2:190 forbids starting hostilities.",
+   "disputed": 1
+  },
+  {
+   "id": "badr",
+   "year": 624,
+   "label": "624",
+   "phase": "medina",
+   "title": "The battle of Badr",
+   "text": [
+    "A Muslim force of about three hundred defeated about a thousand men of Quraysh (Sahih Muslim 1763). The Quran calls it a victory given by God (Quran 3:123). In the same year the direction of prayer was changed from Jerusalem to Mecca (Quran 2:144)."
+   ],
+   "sira": [
+    139,
+    138
+   ]
+  },
+  {
+   "id": "kab",
+   "year": 624,
+   "label": "624",
+   "phase": "medina",
+   "title": "The killing of Ka'b ibn al-Ashraf, and other opponents",
+   "text": [
+    "Muhammad asked who would kill the poet Ka'b ibn al-Ashraf, and allowed the man who volunteered to deceive him first (Sahih al-Bukhari 4037). Ibn Ishaq also tells of the killing of two others who had made verses against him, the old man Abu Afak and Asma bint Marwan. The Jewish tribe of Qaynuqa was expelled about this time."
+   ],
+   "sira": [
+    159,
+    252,
+    253,
+    157
+   ],
+   "muslims": "Muslims say Ka'b had gone to Mecca to stir up war, so he was an enemy combatant. The story of Asma is not in the six main Sunni hadith collections, and hadith scholars have judged it weak or invented.",
+   "disputed": 1
+  },
+  {
+   "id": "uhud",
+   "year": 625,
+   "label": "625",
+   "phase": "medina",
+   "title": "The battle of Uhud",
+   "text": [
+    "Quraysh returned and the Muslims were beaten back. Muhammad was wounded in the face and a tooth was broken (Sahih al-Bukhari 4073). The Jewish tribe of al-Nadir was expelled in the following year (Sahih al-Bukhari 4028)."
+   ],
+   "sira": [
+    161,
+    168
+   ]
+  },
+  {
+   "id": "zaynab",
+   "year": 627,
+   "label": "c. 627",
+   "phase": "medina",
+   "title": "The marriage to Zaynab",
+   "text": [
+    "Zaynab was the wife of Zayd, whom Muhammad had adopted as a son. After Zayd divorced her, Muhammad married her, and Quran 33:37 speaks of what he had 'hidden in his mind'. Aisha said that if he had concealed any verse, it would have been this one (Sahih al-Bukhari 7420). Adoption that makes a legal son was ended (Quran 33:4–5)."
+   ],
+   "sira": [
+    260
+   ],
+   "muslims": "Muslims read the verse as ending a pagan rule about adopted sons, and take what he 'hid' to be God's having told him the marriage would happen.",
+   "disputed": 1
+  },
+  {
+   "id": "trench",
+   "year": 627,
+   "label": "627",
+   "phase": "medina",
+   "title": "The Trench, and Banu Qurayza",
+   "text": [
+    "An army of about ten thousand besieged Medina, and the Muslims held it off behind a trench (Quran 33:9–25, Sahih al-Bukhari 4101).",
+    "Afterwards he besieged the Jewish tribe of Qurayza. Sa'd ibn Mu'adh judged that the fighting men should be killed and the women and children taken captive, and Muhammad said this was the judgment of God (Sahih al-Bukhari 3043, Quran 33:26). Boys were examined, and those with pubic hair were killed (Sunan Abi Dawud 4404). Ibn Ishaq gives the number as six or seven hundred, or by the highest count eight to nine hundred."
+   ],
+   "sira": [
+    172,
+    173
+   ],
+   "muslims": "Muslims say the tribe had broken its treaty in the middle of a siege, and that Sa'd was a judge they had agreed to. Some historians doubt the numbers.",
+   "disputed": 1
+  },
+  {
+   "id": "slander",
+   "year": 628,
+   "label": "c. 627–628",
+   "phase": "medina",
+   "title": "The slander against Aisha",
+   "text": [
+    "Aisha was falsely accused of adultery after being left behind on a journey. After about a month, verses were revealed clearing her (Quran 24:11–20)."
+   ],
+   "sira": [
+    180
+   ]
+  },
+  {
+   "id": "hudaybiya",
+   "year": 628,
+   "label": "628",
+   "phase": "medina",
+   "title": "The truce of Hudaybiya",
+   "text": [
+    "He set out for Mecca as a pilgrim, was stopped, and signed a ten-year truce on terms that upset many of his followers. The Meccans refused to let him be called 'Messenger of God' in the document (Sahih al-Bukhari 2731). The Quran calls it 'a signal victory' (Quran 48:1)."
+   ],
+   "sira": [
+    181,
+    183
+   ]
+  },
+  {
+   "id": "khaybar",
+   "year": 628,
+   "label": "628",
+   "phase": "medina",
+   "title": "Khaybar",
+   "text": [
+    "He attacked the Jewish oasis of Khaybar. Safiyya, whose husband was killed, was taken captive, freed and married to him (Sahih al-Bukhari 371). Ibn Ishaq says that her husband Kinana was tortured on Muhammad's order to make him reveal hidden treasure, and then beheaded. A Jewish woman gave Muhammad poisoned meat (Sahih al-Bukhari 2617)."
+   ],
+   "sira": [
+    186,
+    187
+   ],
+   "muslims": "Muslims say Khaybar was a base for plots against Medina, and that Safiyya chose to marry him and stayed loyal to him. The torture of Kinana is given by Ibn Ishaq without a chain of witnesses, and many Muslim scholars do not accept it.",
+   "disputed": 1
+  },
+  {
+   "id": "letters",
+   "year": 628,
+   "label": "c. 628",
+   "phase": "medina",
+   "title": "Letters to the kings",
+   "text": [
+    "He is said to have written to the rulers of Byzantium, Persia, Egypt and Abyssinia, calling them to Islam (Sahih al-Bukhari 7)."
+   ],
+   "sira": [
+    235
+   ]
+  },
+  {
+   "id": "mecca",
+   "year": 630,
+   "label": "630",
+   "phase": "medina",
+   "title": "The conquest of Mecca",
+   "text": [
+    "He entered Mecca with ten thousand men and little fighting, and broke the 360 idols around the Ka'ba (Sahih al-Bukhari 4287, Sahih Muslim 1780). Ibn Ishaq says he pardoned his old enemies with the words 'Go, for you are the freed ones', but named a few people who were to be killed wherever they were found; some of those were pardoned too."
+   ],
+   "sira": [
+    196
+   ]
+  },
+  {
+   "id": "tabuk",
+   "year": 630,
+   "label": "630–631",
+   "phase": "medina",
+   "title": "Hunayn, Ta'if and Tabuk",
+   "text": [
+    "He defeated the tribes at Hunayn (Quran 9:25) and led an army north to Tabuk, where Christian and Jewish towns agreed to pay the poll tax, the jizya (compare Quran 9:29). Tribes from across Arabia sent delegations to accept Islam."
+   ],
+   "sira": [
+    200,
+    205,
+    211
+   ]
+  },
+  {
+   "id": "farewell",
+   "year": 632,
+   "label": "632",
+   "phase": "medina",
+   "title": "The farewell pilgrimage",
+   "text": [
+    "In his sermon he declared that the blood, property and honour of the believers were sacred to one another (Sahih al-Bukhari 4406). Many Muslims connect Quran 5:3, 'This day have I perfected your religion for you', with this pilgrimage."
+   ],
+   "sira": [
+    232
+   ]
+  },
+  {
+   "id": "death",
+   "year": 632,
+   "label": "632",
+   "phase": "medina",
+   "title": "His death",
+   "text": [
+    "He died in Medina at sixty-three (Sahih al-Bukhari 4466), in the room of Aisha. During his last illness he said he still felt the pain of the food he had eaten at Khaybar (Sahih al-Bukhari 4428). His armour was pledged to a Jew for barley (Sahih al-Bukhari 2916), which Muslims point to as a sign that he did not live in luxury. When Umar would not believe he was dead, Abu Bakr recited Quran 3:144 (Sahih al-Bukhari 4454)."
+   ],
+   "sira": [
+    259,
+    261,
+    263
+   ]
+  }
+ ]
+}

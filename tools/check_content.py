@@ -18,6 +18,7 @@ ST = J("content", "stories.json")
 PR = J("content", "prophecies.json")
 TR = J("content", "translations.json")
 TL = J("content", "timeline.json")
+MH = J("content", "muhammad.json")
 HQ = J("content", "hard.json")
 QZ = J("content", "quiz.json")
 QB = J("content", "quizbank.json")
@@ -65,6 +66,8 @@ def go(wid, key):
     return part >= 0
 def route(path):
     a = path.split("/")
+    if path in ("muhammad", "hard"):
+        return True
     if a[0] == "lib":
         return (a[1] == "c" and "/".join(a[2:]) in colls) or a[1] in lib
     if a[0] == "go":
@@ -92,7 +95,7 @@ def strings(x):
             yield from strings(v)
 
 problems, counts = [], dict(verses=0, links=0, hadith=0, talmud=0)
-for name, doc in (("questions", Q), ("questions2", Q2), ("disputes", D), ("beliefs", B), ("guide", G), ("debates", [[t["ref"] for t in a["texts"]] + [a["argument"], a["response"], a["facts"], a["assessment"]] for a in DB["arguments"]]), ("shamoun", [a["texts"] for a in SH["arguments"]] + [x["texts"] for x in SH["debates"]]), ("stories", ST), ("prophecies", PR), ("translations", TR), ("timeline", TL), ("hard", HQ), ("quizbank", [x["ref"] for x in QB["questions"] if x["ref"]]), ("quiz", [[x["ref"] for x in z["questions"] if x["ref"]] for z in QZ["quizzes"]] + [f["ref"] for f in QZ["facts"]])):
+for name, doc in (("muhammad", MH), ("questions", Q), ("questions2", Q2), ("disputes", D), ("beliefs", B), ("guide", G), ("debates", [[t["ref"] for t in a["texts"]] + [a["argument"], a["response"], a["facts"], a["assessment"]] for a in DB["arguments"]]), ("shamoun", [a["texts"] for a in SH["arguments"]] + [x["texts"] for x in SH["debates"]]), ("stories", ST), ("prophecies", PR), ("translations", TR), ("timeline", TL), ("hard", HQ), ("quizbank", [x["ref"] for x in QB["questions"] if x["ref"]]), ("quiz", [[x["ref"] for x in z["questions"] if x["ref"]] for z in QZ["quizzes"]] + [f["ref"] for f in QZ["facts"]])):
     for s in strings(doc):
         for path, label in re.findall(r"\[\[([^|\]]+)\|([^\]]+)\]\]", s):
             counts["links"] += 1
@@ -127,6 +130,11 @@ for name, doc in (("questions", Q), ("questions2", Q2), ("disputes", D), ("belie
                         break
             if not found:
                 problems.append("%s: no such verse: %s" % (name, m[0]))
+sira = toc("sira-ibn-hisham")
+for e in MH["events"]:
+    for n in e["sira"]:
+        if not 1 <= n <= len(sira):
+            problems.append("muhammad: no such chapter: %s" % n)
 for t in Q["topics"]:
     for s in t["questions"]:
         if s not in qslugs:

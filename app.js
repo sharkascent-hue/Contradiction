@@ -1933,7 +1933,7 @@
 
   /* ---------- page headers: each section has its own colour and mark ---------- */
   const HERO = { ours: ['🎙', 'Our debates'], arsenal: ['🛡', 'Arsenal'], talkbot: ['🎙', 'Talk'], sources: ['©', 'Sources'], contact: ['✉', 'Contact'], quiz: ['?', 'Quiz'], compare: ['⇄', 'Compare'], hard: ['⚖', 'No softening'], debates: ['⚔', 'Debates'], trainer: ['🎙', 'Train'], videos: ['▶', 'Watch'], stories: ['📜', 'Stories'], prophecies: ['🔮', 'Prophecy'],
-    translations: ['✎', 'Words'], timeline: ['⏳', 'History'], shamoun: ['🗣', 'Debater'], explore: ['✦', 'Explore'] };
+    translations: ['✎', 'Words'], timeline: ['⏳', 'History'], muhammad: ['☪', 'Islam'], shamoun: ['🗣', 'Debater'], explore: ['✦', 'Explore'] };
   const hero = (kind, title, lede, extra, eyebrow) => '<section class="hero-page hp-' + kind + '" data-mark="' + (HERO[kind] || ['', ''])[0] + '"><span class="hp-eyebrow">' + (eyebrow || (HERO[kind] || ['', ''])[1]) + '</span><h1>' + esc(title) + '</h1>' +
     (lede ? '<p>' + esc(lede) + '</p>' : '') + (extra || '') + '</section>';
 
@@ -1941,6 +1941,7 @@
   const EXPLORE = [['#/stories', 'Same story, side by side', 'Adam, Noah, Abraham, Moses, Mary and Jesus in the Bible and the Quran, with the differences'],
     ['#/prophecies', 'Prophecy checker', 'Every claimed prophecy of Jesus and of Muhammad, tested on the text'],
     ['#/translations', 'Where translations differ', 'The disputed words, in the original, with every edition side by side'],
+    ['#/muhammad', 'The life of Muhammad', 'Every event in order, from the Quran, the hadith and Ibn Ishaq, with the disputed ones marked'],
     ['#/timeline', 'Timeline of the books', 'When each book was written and the oldest copies we have'],
     ['#/trainer', 'Debate trainer', 'Argue a side against a strong AI opponent and get scored'],
     ['#/videos', 'Recent debates', 'The newest videos from Christian, Muslim and Jewish debaters'],
@@ -2038,6 +2039,30 @@
       (list.length ? '<div class="tl">' + list.map(e => '<div class="tl-row f-' + e.faith + '"><div class="tl-year">' + esc(e.year_label) + '</div><div class="tl-body"><span class="tag">' + (KIND[e.kind] || '') + '</span><strong>' + esc(e.title) + '</strong><p>' + rich(e.text) + '</p>' +
         (e.gap ? '<p class="small muted">' + esc(e.gap) + '</p>' : '') + (e.source ? '<a class="small" href="' + esc(e.source) + '" target="_blank" rel="noopener">Source ↗</a>' : '') + '</div></div>').join('') + '</div>' : '<p class="muted">Being written. Check back shortly.</p>');
     app.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { tlFilter = b.dataset.f; timeline(); }));
+  }
+
+  /* the life of Muhammad: every event with its Quran, hadith and Ibn Ishaq sources */
+  let mhFilter = 'all';
+  const SIRA = 'sira-ibn-hisham';
+  async function muhammad(at) {
+    document.title = 'The life of Muhammad · Contradiction AI';
+    const rid = renderId, [d, toc] = await Promise.all([getJSON('content/muhammad.json'), loadToc(SIRA).catch(() => [])]);
+    if (rid !== renderId) return;
+    const PH = { before: 'Before Islam', mecca: 'Mecca', medina: 'Medina' };
+    if (at) mhFilter = 'all';
+    const list = d.events.filter(e => mhFilter === 'all' || (mhFilter === 'disputed' ? e.disputed : e.phase === mhFilter));
+    const chap = n => '<a href="#/lib/' + SIRA + '/' + (n - 1) + '">' + esc((toc[n - 1] || ['Chapter ' + n])[0]) + '</a>';
+    app.innerHTML = hero('muhammad', 'The life of Muhammad', d.intro) +
+      '<div class="chips">' + [['all', 'All'], ['before', 'Before Islam'], ['mecca', 'Mecca'], ['medina', 'Medina'], ['disputed', 'Disputed events']].map(([k, l]) => '<button class="chip" data-f="' + k + '" aria-pressed="' + (k === mhFilter) + '">' + l + '</button>').join('') + '</div>' +
+      '<div class="tl">' + list.map(e => '<div class="tl-row f-muslim" id="ev-' + e.id + '"><div class="tl-year">' + esc(e.label) + '</div><div class="tl-body"><span class="tag">' + PH[e.phase] + (e.disputed ? ' · Disputed' : '') + '</span><strong>' + esc(e.title) + '</strong>' +
+        e.text.map(t => '<p>' + rich(t) + '</p>').join('') + (e.muslims ? '<p class="mh-ans"><b>How Muslims answer</b> ' + rich(e.muslims) + '</p>' : '') +
+        '<p class="small muted">Ibn Ishaq: ' + e.sira.map(chap).join(' · ') + '</p></div></div>').join('') + '</div>' +
+      '<h2>Weighing his life</h2>' + d.record.map(([h, t]) => '<h3>' + esc(h) + '</h3><p>' + rich(t) + '</p>').join('') +
+      '<h2>About the sources</h2>' + d.sources.map(t => '<p>' + rich(t) + '</p>').join('') +
+      '<ul class="cards two"><li><a href="#/lib/' + SIRA + '"><strong>Ibn Ishaq, edited by Ibn Hisham</strong><span>The earliest major biography, by a Muslim. Arabic, with English chapter titles and key passages</span></a></li>' +
+      '<li><a href="#/lib/pd-muir-life-of-mahomet"><strong>Sir William Muir</strong><span>The Life of Mahomet, in English, by a Christian critic (1894). Not neutral</span></a></li></ul>';
+    app.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { mhFilter = b.dataset.f; muhammad(); }));
+    const el = at && document.getElementById('ev-' + at); if (el) el.scrollIntoView({ block: 'start' });
   }
 
   /* ---------- debater characters: drawn avatars, each styled on a real school of argument ---------- */
@@ -2485,7 +2510,7 @@
   /* ---------- routing ---------- */
   function setTr(t) { tr = t; pref[trById[t].corpus] = t; store.set('tr', t); store.set('tr-' + trById[t].corpus, t); }
   const TAB = { '': '', ask: 'ask', spar: 'ask', faiths: 'faiths', faith: 'faiths', beliefs: 'faiths', compare: 'faiths', books: 'books', read: 'books', lib: 'lib', go: 'lib',
-    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', ours: 'debates', arsenal: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics' };
+    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', ours: 'debates', arsenal: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics', muhammad: 'topics' };
   const THEME_BG = { christian: '#F4DED6', muslim: '#E4EAD3', jewish: '#DCE4EE', '': '#F6EFE2' };
   function setFaithTheme(key) {
     const ic = document.querySelector('link[rel=icon]'), F = { christian: ['#8C2F2B', '✝'], muslim: ['#4E6B3A', '☪'], jewish: ['#3B5576', '✡'] }[key];
@@ -2512,7 +2537,7 @@
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });   // instant: a smooth scroll gets cancelled when the new page replaces the old one
     app.innerHTML = '<div class="skel" aria-label="Loading"><span class="shimmer sk-h"></span><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer short"></span><div class="sk-cards"><span></span><span></span><span></span></div></div>';
     const views = { '': home, questions, q: question, topic, topics, t: tguide, books, read, search: () => search(a.join('/')), about, lib: () => library(a),
-      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), spar: () => spar(a.join('/')), debates, d: debate, ours, arsenal: () => arsenal(a[0]), videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
+      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), spar: () => spar(a.join('/')), debates, d: debate, ours, arsenal: () => arsenal(a[0]), videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, muhammad, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
     const rid0 = renderId;
     Promise.resolve((views[name] || notFound)(...a)).then(() => { if (rid0 === renderId && ['q', 'd', 't', 'hard', 'faith', 'compare'].includes(name) && a.length) app.insertAdjacentHTML('beforeend', '<p class="report-row">' + reportLink() + '</p>'); }).catch(e => {
       app.innerHTML = '<h1>Something went wrong</h1><p class="muted">' + esc(e.message) + '</p>';
