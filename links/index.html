@@ -33,6 +33,7 @@ body{min-height:100vh;background:radial-gradient(900px 600px at 50% -10%,rgba(15
 .btn.main .ic{background:rgba(26,16,6,.14);color:#1a1006}
 .btn.main .tx small{color:rgba(26,16,6,.7)}
 .btn.main .ar{color:#1a1006}
+.btn.vid{padding:10px 14px 10px 10px}.btn.vid img{flex:0 0 84px;width:84px;height:48px;object-fit:cover;border-radius:10px;background:#000}.btn.vid .tx{font-size:14.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .sec{font:700 12px Inter,sans-serif;letter-spacing:.14em;color:var(--gold);opacity:.8;margin:22px 0 12px;text-transform:uppercase}
 .foot{margin-top:28px;font-size:13px;color:var(--muted)}
 .foot a{color:var(--gold);text-decoration:none}
@@ -47,7 +48,7 @@ body{min-height:100vh;background:radial-gradient(900px 600px at 50% -10%,rgba(15
     <span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg></span>
     <span class="tx">Ask Contradiction AI<small>Test any claim yourself, free</small></span><span class="ar">›</span>
   </a>
-  <a class="btn" href="https://www.youtube.com/@contradictionai" target="_blank" rel="noopener">
+  <a class="btn" id="full" href="https://www.youtube.com/@contradictionai" target="_blank" rel="noopener">
     <span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M22 8.2a3 3 0 0 0-2.1-2.1C18 5.6 12 5.6 12 5.6s-6 0-7.9.5A3 3 0 0 0 2 8.2 31 31 0 0 0 1.6 12 31 31 0 0 0 2 15.8a3 3 0 0 0 2.1 2.1c1.9.5 7.9.5 7.9.5s6 0 7.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .4-3.8 31 31 0 0 0-.4-3.8zM10 15.1V8.9l5.2 3.1z"/></svg></span>
     <span class="tx">Watch the full debates<small>YouTube · Did Ishmael preach in Mecca?</small></span><span class="ar">›</span>
   </a>
@@ -59,6 +60,9 @@ body{min-height:100vh;background:radial-gradient(900px 600px at 50% -10%,rgba(15
     <span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
     <span class="tx">Visit the website<small>contradictionai.com</small></span><span class="ar">›</span>
   </a>
+
+  <p class="sec" id="lv-h" hidden>Latest videos</p>
+  <div id="lv"></div>
 
   <p class="sec">Follow us</p>
   <a class="btn" href="https://www.tiktok.com/@contradictionai" target="_blank" rel="noopener">
@@ -80,5 +84,19 @@ body{min-height:100vh;background:radial-gradient(900px 600px at 50% -10%,rgba(15
 
   <p class="foot"><a href="mailto:info@contradictionai.com">info@contradictionai.com</a> · © 2026 Contradiction AI</p>
 </main>
+<script>
+// newest uploads from our channel (content/ourvideos.json is refreshed every half hour)
+fetch('/content/ourvideos.json').then(function(r){return r.json()}).then(function(d){
+  var V=d.videos||[];if(!V.length)return;
+  var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+  var url=function(v){return 'https://www.youtube.com/'+(v.short?'shorts/':'watch?v=')+encodeURIComponent(v.id)};
+  var clean=function(t){return String(t||'').replace(/\s*#shorts?\b/ig,'').trim()};
+  var pick=V.filter(function(v){return !v.short}).slice(0,2).concat(V.filter(function(v){return v.short}).slice(0,4));
+  document.getElementById('lv').innerHTML=pick.map(function(v){return '<a class="btn vid" href="'+url(v)+'" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id)+'/mqdefault.jpg" alt="" loading="lazy"><span class="tx">'+esc(clean(v.title))+'<small>'+(v.short?'Clip':'Full debate')+' · YouTube</small></span><span class="ar">›</span></a>'}).join('');
+  document.getElementById('lv-h').hidden=false;
+  var f=V.filter(function(v){return !v.short})[0];
+  if(f){var a=document.getElementById('full');a.href=url(f);a.querySelector('small').textContent='Newest: '+clean(f.title)}
+}).catch(function(){});
+</script>
 </body>
 </html>

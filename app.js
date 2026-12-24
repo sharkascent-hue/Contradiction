@@ -2292,10 +2292,21 @@
   const loadOurs = () => OURS ? Promise.resolve(OURS) : getJSON('content/ours.json').then(d => (OURS = d));
   async function ours(id) {
     document.title = 'Our recent debates · Contradiction AI';
-    const rid = renderId, d = await loadOurs();
+    const rid = renderId, [d, ov] = await Promise.all([loadOurs(), getJSON('content/ourvideos.json').catch(() => ({ videos: [] }))]);
     if (rid !== renderId) return;
     const refs = list => { const t = (list || []).map(ref => ({ ref, why: '', kind: refKind(ref) })); return t.length ? groupsHtml([...new Set(t.map(x => x.kind))].map(k => [k, t.filter(x => x.kind === k)])) : ''; };
-    app.innerHTML = hero('ours', 'Our recent debates', d.intro) + socialRow(d.socials) +
+    // our own uploads, kept up to date by tools/fetch_ours.py (run every half hour by .github/workflows/our-videos.yml)
+    const ytUrl = v => 'https://www.youtube.com/' + (v.short ? 'shorts/' : 'watch?v=') + encodeURIComponent(v.id);
+    const day = v => v.at ? new Date(v.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const clean = t => String(t || '').replace(/\s*#shorts?\b/ig, '').trim();
+    const full = ov.videos.filter(v => !v.short), shorts = ov.videos.filter(v => v.short);
+    const also = d.socials.filter(x => x[0] !== 'YouTube').map(x => '<a href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[0]) + '</a>').join(', ');
+    const ourVids = !ov.videos.length ? '' : '<section class="ourvids"><div class="section-head"><h2>Latest videos</h2></div>' +
+      (full.length ? '<h3 class="ourvids-h">Full debates</h3><div class="vid-grid">' + full.map(v => '<article class="vid" data-v="' + esc(v.id) + '"><button class="thumb" aria-label="Play ' + esc(clean(v.title)) + '"><img loading="lazy" src="https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/hq720.jpg" onerror="this.onerror=null;this.src=\'https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/mqdefault.jpg\'" alt=""><span class="play"></span></button>' +
+        '<div class="vid-body"><span class="eyebrow">Full debate' + (day(v) ? ' · ' + day(v) : '') + '</span><strong>' + esc(clean(v.title)) + '</strong><a class="small" href="' + ytUrl(v) + '" target="_blank" rel="noopener">Watch on YouTube ↗</a></div></article>').join('') + '</div>' : '') +
+      (shorts.length ? '<h3 class="ourvids-h">Clips</h3><div class="short-row">' + shorts.map(v => '<a class="short" href="' + ytUrl(v) + '" target="_blank" rel="noopener"><span class="short-img"><img loading="lazy" src="https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/hqdefault.jpg" alt=""></span><span class="short-t">' + esc(clean(v.title)) + '</span>' + (day(v) ? '<span class="small muted">' + day(v) + '</span>' : '') + '</a>').join('') + '</div>' : '') +
+      '<p class="small muted">New videos are added here automatically. The same clips are also on ' + also + '.</p></section>';
+    app.innerHTML = hero('ours', 'Our recent debates', d.intro) + socialRow(d.socials) + ourVids +
       d.debates.map(x => '<article class="ours-card" id="ours-' + esc(x.id) + '"><span class="eyebrow"><i class="dot ' + esc(x.faith) + '"></i> ' + esc(x.date) + ' · ' + esc(x.where) + '</span>' +
         '<h2>' + esc(x.title) + '</h2><p>' + rich(x.summary) + '</p>' +
         (x.clips ? '<p class="small ours-clips">▶ ' + esc(x.clips) + '</p>' : '') +
@@ -2309,6 +2320,10 @@
         '</article>').join('') +
       '<p class="status">Our own debates, written up by us. Every passage links to the text so you can check it, and the AI can test either side.</p>';
     fillQuotes(app);
+    app.querySelectorAll('.ourvids .vid .thumb').forEach(b => b.addEventListener('click', () => {
+      const v = ov.videos.find(x => x.id === b.closest('.vid').dataset.v);
+      b.outerHTML = '<div class="thumb"><iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v.id) + '?autoplay=1" title="' + esc(v.title) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>';
+    }));
     if (id) { const el = document.getElementById('ours-' + id); if (el) el.scrollIntoView({ block: 'start' }); }
   }
 
