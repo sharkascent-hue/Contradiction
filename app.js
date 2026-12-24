@@ -2306,9 +2306,21 @@
   const socialRow = list => '<div class="social-row">' + list.map(([n, u]) => '<a class="social-btn" href="' + esc(u) + '" target="_blank" rel="noopener" aria-label="' + esc(n) + '">' + (SOCIAL_SVG[n] || '') + '<span>' + esc(n) + '</span></a>').join('') + '</div>';
   let OURS = null;
   const loadOurs = () => OURS ? Promise.resolve(OURS) : getJSON('content/ours.json').then(d => (OURS = d));
+  // The saved list, topped up with whatever the channel has right now (the server reads YouTube's public feed).
+  async function ourVideos() {
+    const saved = await getJSON('content/ourvideos.json').catch(() => ({ videos: [] }));
+    const ep = (SITE_CFG.aiEndpoint || '').trim().replace(/\/$/, '');
+    if (!ep) return saved;
+    try {
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 3000);
+      const live = await fetch(ep + '/?ours', { signal: stop.signal }).then(r => r.json()).finally(() => clearTimeout(timer));
+      const ids = new Set(live.videos.map(v => v.id));
+      return { videos: live.videos.concat(saved.videos.filter(v => !ids.has(v.id))) };
+    } catch (e) { return saved; }
+  }
   async function ours(id) {
     document.title = 'Our recent debates · Contradiction AI';
-    const rid = renderId, [d, ov] = await Promise.all([loadOurs(), getJSON('content/ourvideos.json').catch(() => ({ videos: [] }))]);
+    const rid = renderId, [d, ov] = await Promise.all([loadOurs(), ourVideos()]);
     if (rid !== renderId) return;
     const refs = list => { const t = (list || []).map(ref => ({ ref, why: '', kind: refKind(ref) })); return t.length ? groupsHtml([...new Set(t.map(x => x.kind))].map(k => [k, t.filter(x => x.kind === k)])) : ''; };
     // our own uploads, kept up to date by tools/fetch_ours.py (run every half hour by .github/workflows/our-videos.yml)
@@ -2346,7 +2358,7 @@
   /* ---------- Jehovah's Witnesses: their teaching in their own words, their Bible, their arguments and the replies (content/jw.json + the arsenal) ---------- */
   async function jw(part) {
     document.title = 'Jehovah’s Witnesses · Contradiction AI';
-    const rid = renderId, [d, ar, ov] = await Promise.all([getJSON('content/jw.json'), getJSON('content/arsenal.json'), getJSON('content/ourvideos.json').catch(() => ({ videos: [] }))]);
+    const rid = renderId, [d, ar, ov] = await Promise.all([getJSON('content/jw.json'), getJSON('content/arsenal.json'), ourVideos()]);
     if (rid !== renderId) return;
     const refs = list => { const t = (list || []).map(ref => ({ ref, why: '', kind: refKind(ref) })); return t.length ? groupsHtml([...new Set(t.map(x => x.kind))].map(k => [k, t.filter(x => x.kind === k)])) : ''; };
     const ext = (label, url) => '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + ' ↗</a>';

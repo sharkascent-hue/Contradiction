@@ -23,3 +23,19 @@ export async function latestVideos(siteUrl) {
   videos.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.views - a.views));
   return { updated: new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC", videos: videos.slice(0, 150) };
 }
+
+// Our own channel's newest uploads, read live so the site never waits for the half-hourly job (tools/fetch_ours.py).
+export async function ourUploads() {
+  const videos = [];
+  for (let attempt = 0; attempt < 3 && !videos.length; attempt++) {
+    try {
+      const r = await fetch("https://www.youtube.com/feeds/videos.xml?channel_id=UCSaFPlWxvMSaYd-N5apBXlw", { headers: { "User-Agent": "Mozilla/5.0" } });
+      if (!r.ok) continue;
+      for (const e of (await r.text()).split("<entry>").slice(1)) {
+        const id = tag(e, "yt:videoId");
+        if (id) videos.push({ id, title: tag(e, "title").trim(), at: tag(e, "published"), short: /\/shorts\//.test(e) });
+      }
+    } catch (e) { /* try again */ }
+  }
+  return { videos };
+}

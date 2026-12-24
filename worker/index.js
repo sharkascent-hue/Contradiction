@@ -2,7 +2,7 @@
 // Secrets/vars: ANTHROPIC_API_KEY (secret), SITE_URL (where the site's files are published), ALLOWED_ORIGIN.
 import Anthropic from "@anthropic-ai/sdk";
 import { chatTurn, checkRequest, errorMessage, limited } from "../server/core.js";
-import { latestVideos } from "../server/videos.js";
+import { latestVideos, ourUploads } from "../server/videos.js";
 
 export default {
   async fetch(request, env, ctx) {
@@ -21,6 +21,16 @@ export default {
         ctx.waitUntil(cache.put(key, hit.clone()));
       }
       return new Response(hit.body, { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "max-age=600" } });
+    }
+    if (request.method === "GET" && new URL(request.url).searchParams.has("ours")) {
+      const cache = caches.default, key = new Request("https://cache.local/ours-v1");
+      let hit = await cache.match(key);
+      if (!hit) {
+        const found = await ourUploads();
+        hit = new Response(JSON.stringify(found), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=600" } });
+        if (found.videos.length) ctx.waitUntil(cache.put(key, hit.clone()));   // never remember a failed read
+      }
+      return new Response(hit.body, { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "max-age=300" } });
     }
     // Spoken answers: natural voices from Cloudflare Workers AI (Deepgram Aura). Only for this site, rate limited, short texts.
     if (request.method === "POST" && new URL(request.url).searchParams.has("tts")) {

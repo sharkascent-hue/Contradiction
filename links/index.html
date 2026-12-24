@@ -87,7 +87,7 @@ body{min-height:100vh;background:radial-gradient(900px 600px at 50% -10%,rgba(15
 </main>
 <script>
 // newest uploads from our channel (content/ourvideos.json is refreshed every half hour)
-fetch('/content/ourvideos.json').then(function(r){return r.json()}).then(function(d){
+function show(d){
   var V=d.videos||[];if(!V.length)return;
   var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
   var url=function(v){return 'https://www.youtube.com/'+(v.short?'shorts/':'watch?v=')+encodeURIComponent(v.id)};
@@ -97,6 +97,15 @@ fetch('/content/ourvideos.json').then(function(r){return r.json()}).then(functio
   document.getElementById('lv-h').hidden=false;
   var f=V.filter(function(v){return !v.short})[0];
   if(f){var a=document.getElementById('full');a.href=url(f);a.querySelector('small').textContent='Newest: '+clean(f.title)}
+}
+// show the saved list at once, then add anything newer straight from the channel
+fetch('/content/ourvideos.json').then(function(r){return r.json()}).then(function(saved){
+  show(saved);
+  return fetch('https://contradiction-ai.contradiction.workers.dev/?ours').then(function(r){return r.json()}).then(function(live){
+    if(!live.videos||!live.videos.length)return;
+    var ids={};live.videos.forEach(function(v){ids[v.id]=1});
+    show({videos:live.videos.concat((saved.videos||[]).filter(function(v){return !ids[v.id]}))});
+  });
 }).catch(function(){});
 </script>
 </body>
