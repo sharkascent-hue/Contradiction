@@ -117,6 +117,53 @@ try:
 except FileNotFoundError:
     pass
 
+# ---------- the list pages: write each one's own content into the page, so search engines see different pages, not copies of the home page ----------
+def set_secs(path, secs):
+    for i, (p, t, d, sc, k) in enumerate(pages):
+        if p == path and not sc:
+            pages[i] = (p, t, d, [(h, [clean(x) for x in ps if x]) for h, ps in secs], k)
+
+
+def fill(fn):
+    try:
+        fn()
+    except Exception as ex:      # a missing or changed content file must not stop the build
+        print("list page skipped:", ex)
+
+
+def _jw():
+    j = J("content", "jw.json"); ar = J("content", "arsenal.json"); cat = "Jehovah\u2019s Witnesses"
+    set_secs("jw", [("What they teach: " + b["h"], b["points"]) for b in j["beliefs"]] +
+             [(x["ref"] + " in the New World Translation", ["Their Bible: " + x["nwt"], "Most Bibles: " + x["most"], x["note"]]) for x in j["nwt"]] +
+             [(x["claim"], [x["say"]]) for x in ar["defence"] if x["cat"] == cat] +
+             [("Ask them: " + x["ask"], [x["why"]]) for x in ar["attack"] if x["cat"] == cat] +
+             [("From their own Bible", [o[0] + ": " + o[1] for o in j["own"]])])
+
+
+def _ours():
+    o = J("content", "ours.json"); v = J("content", "ourvideos.json")
+    set_secs("ours", [(d["title"], [d["date"] + " \u00b7 " + d["where"], d["summary"]]) for d in o["debates"]] +
+             [("Latest videos", [re.sub(r"\s*#shorts?\b", "", x["title"], flags=re.I) for x in v["videos"][:30]])])
+
+
+fill(_jw); fill(_ours)
+fill(lambda: set_secs("debates", [(x["title"], [(x.get("argument") or "")[:260]]) for x in J("content", "debates.json")["arguments"]]))
+fill(lambda: set_secs("hard", [(t["title"], [t["short"]]) for t in J("content", "hard.json")["topics"]]))
+fill(lambda: set_secs("stories", [(x["title"], [x["summary"]]) for x in J("content", "stories.json")["stories"]]))
+fill(lambda: set_secs("prophecies", [(x["title"], [x.get("claim", ""), x.get("what_the_text_says", "")]) for x in J("content", "prophecies.json")["prophecies"]]))
+fill(lambda: set_secs("timeline", [("The events", [x["year_label"] + ": " + x["title"] + ". " + x["text"] for x in J("content", "timeline.json")["events"]])]))
+fill(lambda: set_secs("faiths", [(t["name"], [t["summary"]]) for t in J("content", "beliefs.json")["traditions"]]))
+for _slug, _faith in (("christianity", "christian"), ("islam", "muslim"), ("judaism", "jewish")):
+    fill(lambda: set_secs("faith/" + _slug, [(t["name"], [t["summary"]] + [p for sec in t["sections"] for p in sec.get("points", [])][:12]) for t in J("content", "beliefs.json")["traditions"] if t["faith"] == _faith]))
+fill(lambda: set_secs("debaters", [(c["name"], [c.get("note", "")]) for c in J("content", "channels.json")["channels"]]))
+fill(lambda: set_secs("books", [(t["name"], [t["sub"] + ". " + t["tradition"] + "."]) for t in J("data", "index.json")["translations"]]))
+fill(lambda: set_secs("sources", [(t["name"], [t["licence"]]) for t in J("data", "index.json")["translations"]] + [("Library", [w["t"] + (", " + w["a"] if w.get("a") else "") + ". " + w.get("l", "") for w in J("lib", "index.json")])]))
+fill(lambda: set_secs("lib", [(c, [w["t"] + (", " + w["a"] if w.get("a") else "") for w in J("lib", "index.json") if w["c"] == c]) for c in dict.fromkeys(w["c"] for w in J("lib", "index.json"))]))
+fill(lambda: set_secs("topics", [(t["title"], [t.get("summary", "")]) for t in J("content", "guide.json")["topics"]]))
+fill(lambda: set_secs("quiz", [(q["title"], [q.get("blurb", "")]) for q in J("content", "quiz.json")["quizzes"]]))
+fill(lambda: set_secs("videos", [("Newest videos", [x["channel"] + ": " + x["title"] for x in J("content", "videos.json")["videos"][:60]])]))
+fill(lambda: set_secs("parallel", [("Editions on this site", [t["name"] + " (" + t["sub"] + ")" for t in J("data", "index.json")["translations"]])]))
+
 # ---------- write them ----------
 tpl = open(os.path.join(root, "index.html"), encoding="utf-8").read()
 tpl = re.sub(r"\s*<!--page:start-->.*?<!--page:end-->", "", tpl, flags=re.S)       # remove the home page's own block before copying
