@@ -76,6 +76,8 @@ def route(path):
         return a[1] in qslugs
     if a[0] == "books":
         return any(t["id"] == a[1] for t in M["translations"])
+    if a[0] == "faith":
+        return len(a) == 3 and any(t["slug"] == a[2] for t in B["traditions"])
     if a[0] == "beliefs":
         return any(t["slug"] == a[1] for t in B["traditions"])
     if a[0] == "topic":
