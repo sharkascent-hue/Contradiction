@@ -899,6 +899,8 @@
     orthodox: { name: 'Orthodox', eds: ['WEB', 'LXX', 'BYZ'], note: 'The Orthodox Old Testament follows the Greek Septuagint: the Catholic books plus 1 Esdras, 3 Maccabees, the Prayer of Manasseh and Psalm 151, with 4 Maccabees as an appendix. Its order puts the twelve minor prophets before Isaiah.',
       parts: [['Old Testament (Septuagint) · 49 books', 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH PRM 1ES EZR NEH TOB JDT EST 1MA 2MA 3MA PSA PSX JOB PRO ECC SOL WIS SIR'.split(' ').concat(TWELVE, 'ISA JER BAR LAM EPJ EZE DAN'.split(' '))],
         ['Appendix and Greek additions', '4MA ESG DNG S3Y SUS BEL'.split(' ')]] },
+    jw: { name: 'Witnesses', eds: ['ASV', 'KJV', 'WLC', 'TR'], note: 'The same 66 books as the Protestant Bible. Their own New World Translation is under copyright, so it is not printed here: read it at jw.org. The American Standard Version (1901) shown here prints the name Jehovah throughout the Old Testament and was printed by the Watch Tower Society itself from 1944.',
+      parts: [['Old Testament · 39 books', OT39]] },
   };
   const TORAH = {
     jewish: { name: 'Jewish', eds: ['JPS', 'WLC'], jewish: true, note: 'The Tanakh: the same books as the Protestant Old Testament, counted as 24 and arranged in three parts, Torah (Teaching), Nevi’im (Prophets) and Ketuvim (Writings). Jews do not accept the New Testament. The Oral Torah (Mishnah and Talmud) is in the Library.',
@@ -1933,7 +1935,7 @@
 
   /* ---------- page headers: each section has its own colour and mark ---------- */
   const HERO = { ours: ['🎙', 'Our debates'], arsenal: ['🛡', 'Arsenal'], talkbot: ['🎙', 'Talk'], sources: ['©', 'Sources'], contact: ['✉', 'Contact'], quiz: ['?', 'Quiz'], compare: ['⇄', 'Compare'], hard: ['⚖', 'No softening'], debates: ['⚔', 'Debates'], trainer: ['🎙', 'Train'], videos: ['▶', 'Watch'], stories: ['📜', 'Stories'], prophecies: ['🔮', 'Prophecy'],
-    translations: ['✎', 'Words'], timeline: ['⏳', 'History'], muhammad: ['☪', 'Islam'], shamoun: ['🗣', 'Debater'], explore: ['✦', 'Explore'] };
+    translations: ['✎', 'Words'], timeline: ['⏳', 'History'], muhammad: ['☪', 'Islam'], shamoun: ['🗣', 'Debater'], jw: ['✝', 'Jehovah’s Witnesses'], explore: ['✦', 'Explore'] };
   const hero = (kind, title, lede, extra, eyebrow) => '<section class="hero-page hp-' + kind + '" data-mark="' + (HERO[kind] || ['', ''])[0] + '"><span class="hp-eyebrow">' + (eyebrow || (HERO[kind] || ['', ''])[1]) + '</span><h1>' + esc(title) + '</h1>' +
     (lede ? '<p>' + esc(lede) + '</p>' : '') + (extra || '') + '</section>';
 
@@ -1945,6 +1947,7 @@
     ['#/timeline', 'Timeline of the books', 'When each book was written and the oldest copies we have'],
     ['#/trainer', 'Debate trainer', 'Argue a side against a strong AI opponent and get scored'],
     ['#/videos', 'Recent debates', 'The newest videos from Christian, Muslim and Jewish debaters'],
+    ['#/jw', 'Jehovah’s Witnesses', 'What they teach, where their Bible differs, their arguments and what to say back'],
     ['#/shamoun', 'Sam Shamoun’s debates', 'His arguments, his debates and how each went'],
     ['#/debates', 'All debates', 'The arguments in every direction, with verdicts']];
   const exploreGrid = () => '<div class="extra-list">' + EXPLORE.map(([h, t, d]) => '<a href="' + h + '"><strong>' + t + '</strong><span>' + d + '</span></a>').join('') + '</div>';
@@ -2327,6 +2330,46 @@
     if (id) { const el = document.getElementById('ours-' + id); if (el) el.scrollIntoView({ block: 'start' }); }
   }
 
+  /* ---------- Jehovah's Witnesses: their teaching in their own words, their Bible, their arguments and the replies (content/jw.json + the arsenal) ---------- */
+  async function jw(part) {
+    document.title = 'Jehovah’s Witnesses · Contradiction AI';
+    const rid = renderId, [d, ar, ov] = await Promise.all([getJSON('content/jw.json'), getJSON('content/arsenal.json'), getJSON('content/ourvideos.json').catch(() => ({ videos: [] }))]);
+    if (rid !== renderId) return;
+    const refs = list => { const t = (list || []).map(ref => ({ ref, why: '', kind: refKind(ref) })); return t.length ? groupsHtml([...new Set(t.map(x => x.kind))].map(k => [k, t.filter(x => x.kind === k)])) : ''; };
+    const ext = (label, url) => '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + ' ↗</a>';
+    const CAT = 'Jehovah’s Witnesses', def = ar.defence.filter(e => e.cat === CAT), att = ar.attack.filter(e => e.cat === CAT);
+    const back = b => b.length ? '<section class="sec"><span class="tag">If they come back with</span>' + b.map(x => '<p><strong>' + esc(x.they) + '</strong><br>' + rich(x.you) + '</p>').join('') + '</section>' : '';
+    const item = (e, head, body, tag) => '<details class="acc" id="jw-' + esc(e.id) + '"><summary>' + esc(head) + '</summary><div class="acc-body">' +
+      '<section class="sec v-christian"><span class="tag">' + tag + '</span><p>' + rich(body) + '</p></section>' + back(e.back) + refs(e.refs) +
+      '<p><a class="btn brand" href="#/spar/' + encodeURIComponent(head) + '">Practise it in the Debate bot →</a></p></div></details>';
+    const head = (id, title, sub) => '<div class="section-head" id="jw-' + id + '"><h2>' + title + '</h2></div>' + (sub ? '<p class="muted jw-sub">' + sub + '</p>' : '');
+    const re = new RegExp(d.videos, 'i'), vids = ov.videos.filter(v => re.test(v.title));
+    const ytUrl = v => 'https://www.youtube.com/' + (v.short ? 'shorts/' : 'watch?v=') + encodeURIComponent(v.id);
+    const clean = t => String(t || '').replace(/\s*#shorts?\b/ig, '').trim();
+    app.innerHTML = hero('jw', 'Jehovah’s Witnesses', d.intro) +
+      '<nav class="chips jw-nav">' + [['teach', 'What they teach'], ['bible', 'Their Bible'], ['say', 'When they say…'], ['ask', 'Ask them…'], ['own', 'From their own Bible'], ['debates', 'Our debates']].map(([k, l]) => '<a class="chip" href="#/jw/' + k + '">' + l + '</a>').join('') + '</nav>' +
+      head('teach', 'What they teach', 'In their own words. Every point links to the page on their website that says it.') +
+      d.beliefs.map(b => '<details class="acc"><summary>' + esc(b.h) + '</summary><div class="acc-body"><ul class="jw-points">' + b.points.map(p => '<li>' + rich(p) + '</li>').join('') + '</ul>' +
+        '<p class="small jw-src"><strong>Their own pages:</strong> ' + b.src.map(x => ext(x[0], x[1])).join(' · ') + '</p></div></details>').join('') +
+      head('bible', 'Their Bible: the New World Translation') + '<p>' + rich(d.sources) + '</p>' +
+      '<p><a class="btn brand" href="#/books/ASV/jw">Read the Bible that prints “Jehovah” →</a></p>' +
+      '<h3 class="ours-h jw-h3">Where it differs from the Greek and Hebrew</h3>' +
+      d.nwt.map(x => '<details class="acc"><summary>' + esc(x.ref) + '</summary><div class="acc-body">' +
+        '<div class="jw-vs"><div class="jw-box jw-theirs"><span class="tag">Their Bible</span><p>' + esc(x.nwt) + '</p></div><div class="jw-box jw-most"><span class="tag">Most Bibles</span><p>' + esc(x.most) + '</p></div></div>' +
+        '<p class="jw-orig"><span class="tag">The original</span> <span class="orig" dir="auto">' + esc(x.orig) + '</span></p><p>' + rich(x.note) + '</p>' + refs([x.ref].concat(x.also || [])) +
+        '<p class="small"><a href="#/parallel/' + encodeURIComponent(x.ref) + '">Compare every edition on this site →</a> · ' + ext('Read it in their Bible', x.url) + '</p></div></details>').join('') +
+      head('say', 'When they say…', 'Their most common arguments, each with a reply you can say out loud and the comeback to expect.') + def.map(e => item(e, e.claim, e.say, 'Say this')).join('') +
+      head('ask', 'Ask them…', 'Questions to put back, with the reason each one lands.') + att.map(e => item(e, e.ask, e.why, 'Why it lands')).join('') +
+      head('own', 'From their own Bible', 'Verses that still say it in the New World Translation. Quote these as “your own Bible says”.') +
+      '<div class="jw-own">' + d.own.map(o => '<div class="jw-ownrow"><a class="ref" href="' + refHref(parseRef(o[0])) + '">' + esc(o[0]) + '</a><span>' + esc(o[1]) + '</span>' + ext('their Bible', o[2]) + '</div>').join('') + '</div>' +
+      head('debates', 'Our debates with Jehovah’s Witnesses') +
+      (vids.length ? '<div class="short-row">' + vids.map(v => '<a class="short" href="' + ytUrl(v) + '" target="_blank" rel="noopener"><span class="short-img"><img loading="lazy" src="https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/hqdefault.jpg" alt=""></span><span class="short-t">' + esc(clean(v.title)) + '</span></a>').join('') + '</div>' : '') +
+      '<p><a class="btn brand" href="#/ours/jehovahs-witnesses">Read the debate, point by point →</a></p>' +
+      '<p class="status">Written from the Christian side. Their beliefs are stated from their own website and their Bible is quoted from their own edition. Be fair: quote accurately, let them answer, and never mock the person.</p>';
+    fillQuotes(app);
+    if (part) { const el = document.getElementById('jw-' + part); if (el) { if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({ block: 'start' }); } }
+  }
+
   /* ---------- the debate arsenal (content/arsenal.json): replies to common objections and questions to ask ---------- */
   async function arsenal(id) {
     document.title = 'Debate arsenal · Contradiction AI';
@@ -2338,7 +2381,7 @@
       '<section class="sec v-christian"><span class="tag">' + tagA + '</span><p>' + rich(body) + '</p></section>' + back(e.back) + refs(e.refs) +
       '<p><a class="btn brand" href="#/spar/' + encodeURIComponent(head) + '">' + tagB + '</a></p></div></details>';
     const group = (list, f) => [...new Set(list.map(e => e.cat))].map(c => '<h3 class="ars-cat">' + esc(c) + '</h3>' + list.filter(e => e.cat === c).map(f).join('')).join('');
-    app.innerHTML = hero('arsenal', 'Debate arsenal', 'The objections Christians hear most in debates with Muslims, with a reply you can say out loud, the comebacks to expect, and questions to put back. Every reference is checked against the texts on this site.') +
+    app.innerHTML = hero('arsenal', 'Debate arsenal', 'The objections Christians hear most in debates with Muslims and Jehovah’s Witnesses, with a reply you can say out loud, the comebacks to expect, and questions to put back. Every reference is checked against the texts on this site.') +
       '<div class="ars-tools"><input id="ars-q" type="search" placeholder="Search: John 14:28, three gods, Aisha, corrupted…" aria-label="Search the arsenal"><div class="ars-tabs" role="tablist"><button class="on" data-t="def">When they say… (' + d.defence.length + ')</button><button data-t="att">Ask them… (' + d.attack.length + ')</button></div></div>' +
       '<div id="ars-def">' + group(d.defence, e => item(e, e.claim, e.say, 'Say this', 'Practise it in the Debate bot →')) + '</div>' +
       '<div id="ars-att" hidden>' + group(d.attack, e => item(e, e.ask, e.why, 'Why it lands', 'Practise it in the Debate bot →')) + '</div>' +
@@ -2474,7 +2517,7 @@
   document.addEventListener('click', e => { if (!e.target.closest('.mode-btn')) return; const m = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'; store.set('mode', m); applyMode(m); });
   document.addEventListener('focusin', e => { if (e.target.matches('textarea, input')) document.body.classList.add('kb'); });
   document.addEventListener('focusout', e => { if (e.target.matches('textarea, input')) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('textarea, input')) document.body.classList.remove('kb'); }, 80); });
-  const MORE = [['#/spar', '⚡', 'Debate bot', 'What to say back, fast'], ['#/debates', '⚔', 'Debates', 'Every argument, with a verdict'], ['#/ours', '🎙', 'Our recent debates', 'Our lives, point by point'], ['#/arsenal', '🛡', 'Debate arsenal', 'Replies and questions, checked'], ['#/talk', '🎙', 'Learn about your faith', 'Talk to a priest, imam or rabbi'], ['#/faiths', '⊕', 'Faiths', 'Each faith in its own words'], ['#/hard', '⚖', 'Hard questions', 'Women, captives, apostasy, war'], ['#/debaters', '🎙', 'Debaters', 'Their channels and arguments'],
+  const MORE = [['#/spar', '⚡', 'Debate bot', 'What to say back, fast'], ['#/debates', '⚔', 'Debates', 'Every argument, with a verdict'], ['#/ours', '🎙', 'Our recent debates', 'Our lives, point by point'], ['#/arsenal', '🛡', 'Debate arsenal', 'Replies and questions, checked'], ['#/jw', '✝', 'Jehovah’s Witnesses', 'Their teaching, their Bible, the replies'], ['#/talk', '🎙', 'Learn about your faith', 'Talk to a priest, imam or rabbi'], ['#/faiths', '⊕', 'Faiths', 'Each faith in its own words'], ['#/hard', '⚖', 'Hard questions', 'Women, captives, apostasy, war'], ['#/debaters', '🎙', 'Debaters', 'Their channels and arguments'],
     ['#/videos', '▶', 'Watch recent debates', 'Newest videos, with the AI\'s take'], ['#/trainer', '⚔', 'Debate trainer', 'Argue against the AI'], ['#/quiz', '?', 'Quiz', 'Easy to hard, never repeats'], ['#/parallel', '⇄', 'Compare editions', 'A verse in every translation'], ['#/topics', '✦', 'Topics and tools', 'Stories, prophecies, timeline'],
     ['#/lib', '📚', 'Library', 'Hadith, Talmud, Church Fathers'], ['#/search', '⌕', 'Search', 'Every word in every text'], ['#/saved', '🔖', 'Saved', 'Answers you kept'], ['javascript:void 0" class="mode-btn', '◐', 'Dark mode', 'Switch light or dark'], ['#/about', '◆', 'Why Contradiction AI', 'Why we built it'], ['#/sources', '©', 'Sources and copyright', 'Where every text comes from']];
   document.addEventListener('click', e => {
@@ -2525,7 +2568,7 @@
   /* ---------- routing ---------- */
   function setTr(t) { tr = t; pref[trById[t].corpus] = t; store.set('tr', t); store.set('tr-' + trById[t].corpus, t); }
   const TAB = { '': '', ask: 'ask', spar: 'ask', faiths: 'faiths', faith: 'faiths', beliefs: 'faiths', compare: 'faiths', books: 'books', read: 'books', lib: 'lib', go: 'lib',
-    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', ours: 'debates', arsenal: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics', muhammad: 'topics' };
+    topics: 'topics', t: 'topics', topic: 'topics', q: 'topics', questions: 'topics', search: 'search', debates: 'debates', d: 'debates', ours: 'debates', arsenal: 'debates', jw: 'debates', videos: 'debates', shamoun: 'debates', trainer: 'debates', debaters: 'debates', hard: 'hard', saved: 'saved', quiz: 'quiz', parallel: 'books', talk: 'ask', stories: 'topics', prophecies: 'topics', translations: 'topics', timeline: 'topics', muhammad: 'topics' };
   const THEME_BG = { christian: '#F4DED6', muslim: '#E4EAD3', jewish: '#DCE4EE', '': '#F6EFE2' };
   function setFaithTheme(key) {
     const ic = document.querySelector('link[rel=icon]'), F = { christian: ['#8C2F2B', '✝'], muslim: ['#4E6B3A', '☪'], jewish: ['#3B5576', '✡'] }[key];
@@ -2552,7 +2595,7 @@
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });   // instant: a smooth scroll gets cancelled when the new page replaces the old one
     app.innerHTML = '<div class="skel" aria-label="Loading"><span class="shimmer sk-h"></span><span class="shimmer"></span><span class="shimmer"></span><span class="shimmer short"></span><div class="sk-cards"><span></span><span></span><span></span></div></div>';
     const views = { '': home, questions, q: question, topic, topics, t: tguide, books, read, search: () => search(a.join('/')), about, lib: () => library(a),
-      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), spar: () => spar(a.join('/')), debates, d: debate, ours, arsenal: () => arsenal(a[0]), videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, muhammad, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
+      beliefs, faiths, faith: hub, compare: compareView, go, ask: () => ask(a.join('/')), spar: () => spar(a.join('/')), debates, d: debate, ours, arsenal: () => arsenal(a[0]), jw: () => jw(a[0]), videos, shamoun, trainer, privacy, terms, stories, prophecies, translations: translationsPage, timeline, muhammad, hard, debaters, saved, quiz, parallel: () => parallel(a.join('/')), contact: () => contact(location.hash.split('?')[1]), sources, talk: faithTalk };
     const rid0 = renderId;
     Promise.resolve((views[name] || notFound)(...a)).then(() => { if (rid0 === renderId && ['q', 'd', 't', 'hard', 'faith', 'compare'].includes(name) && a.length) app.insertAdjacentHTML('beforeend', '<p class="report-row">' + reportLink() + '</p>'); }).catch(e => {
       app.innerHTML = '<h1>Something went wrong</h1><p class="muted">' + esc(e.message) + '</p>';
