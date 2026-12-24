@@ -194,7 +194,7 @@
      "h": "Authority",
      "points": [
       "Authority lies in Scripture read within Holy Tradition, the Fathers and the liturgy, and in the first three ecumenical councils: Nicaea (325), Constantinople (381) and Ephesus (431). Read the acts of those councils in [[lib/ccel-npnf214|The Seven Ecumenical Councils]].",
-      "Their great teachers are Athanasius and Cyril of Alexandria, and after Chalcedon Dioscorus of Alexandria and Severus of Antioch.",
+      "Their great teachers are Athanasius and Cyril of Alexandria, and after Chalcedon Dioscorus of Alexandria and Severus of Antioch. Read Cyril’s [[lib/cyril-christ-is-one|That Christ Is One]] and the [[lib/severus-letters|letters of Severus]].",
       "The churches govern themselves and are in communion with one another: the Coptic pope of Alexandria, the Syriac patriarch of Antioch, the Armenian catholicoi, the Ethiopian and Eritrean patriarchs and the Catholicos of the East in India. None rules over the others."
      ]
     },
@@ -246,6 +246,18 @@
     [
      "lib/ccel-npnf204",
      "Athanasius: On the Incarnation and other works"
+    ],
+    [
+     "lib/cyril-christ-is-one",
+     "Cyril of Alexandria: That Christ Is One"
+    ],
+    [
+     "lib/cyril-scholia",
+     "Cyril of Alexandria: Scholia on the Incarnation"
+    ],
+    [
+     "lib/severus-letters",
+     "Letters of Severus of Antioch"
     ],
     [
      "lib/ccel-npnf214",

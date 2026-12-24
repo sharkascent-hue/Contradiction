@@ -1274,3 +1274,11 @@ body.chatting .side-contact, body.on-contact .side-contact { display: none; }
 .tl-row[id] { scroll-margin-top: 96px; }
 :root[data-mode=dark] .tl-body { background: #241A11; }
 :root[data-mode=dark] .mh-ans { background: rgba(255, 255, 255, .06); }
+
+.trainer-pick[hidden], .duel-bar[hidden] { display: none !important; }
+@media (max-width: 560px) {
+  table.editions, table.editions tbody, table.editions tr, table.editions td { display: block; width: auto; }
+  table.editions tr:first-child { display: none; }
+  table.editions tr { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(128,128,128,.25)); }
+  table.editions td { border: 0; padding: 2px 12px; overflow-wrap: anywhere; }
+}
