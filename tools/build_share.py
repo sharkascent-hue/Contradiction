@@ -137,7 +137,8 @@ def _jw():
              [(x["ref"] + " in the New World Translation", ["Their Bible: " + x["nwt"], "Most Bibles: " + x["most"], x["note"]]) for x in j["nwt"]] +
              [(x["claim"], [x["say"]]) for x in ar["defence"] if x["cat"] == cat] +
              [("Ask them: " + x["ask"], [x["why"]]) for x in ar["attack"] if x["cat"] == cat] +
-             [("From their own Bible", [o[0] + ": " + o[1] for o in j["own"]])])
+             [("From their own Bible", [o[0] + ": " + o[1] for o in j["own"]])] +
+             [("What their books said about " + x["year"], ["Their book said: " + x["quote"] + " (" + x["where"] + ")", x["now"]]) for x in j.get("dates", [])])
 
 
 def _ours():

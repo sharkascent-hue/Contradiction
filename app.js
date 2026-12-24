@@ -13,7 +13,7 @@
   // Hebrew for display: letters and vowels, without the cantillation marks, paseq and meteg, which many phones draw badly.
   const heb = s => s.replace(/[\u0591-\u05AF\u05BD]/g, '').replace(/\s*\u05C0\s*/g, ' ');
   const pref = { bible: 'WEB', quran: 'PICK' };
-  const VIEW_GROUP = { orthodox: 'christian', catholic: 'christian', protestant: 'christian', sunni: 'muslim', shia: 'muslim' };
+  const VIEW_GROUP = { orthodox: 'christian', 'oriental-orthodox': 'christian', catholic: 'christian', protestant: 'christian', sunni: 'muslim', shia: 'muslim' };
   let M, C, B, G, SITE_CFG = {}, tr, refRe, refOne, viewFilter = 'all', lastQ, renderId = 0;
   const bookName = {}, bookGroup = {}, alias = {}, trById = {}, cache = new Map();
 
@@ -88,8 +88,8 @@
   const isDispute = q => q.kind === 'dispute';
   const SEND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
   const HUBS = {
-    christianity: { key: 'christian', name: 'Christianity', glyph: '✝', branches: [['christianity', 'All'], ['orthodox', 'Orthodox'], ['catholic', 'Catholic'], ['protestant', 'Protestant']],
-      blurb: 'About 2.4 billion people. One God as Father, Son and Holy Spirit, and Jesus as God made man, who died and rose again.', sub: 'Orthodox · Catholic · Protestant' },
+    christianity: { key: 'christian', name: 'Christianity', glyph: '✝', branches: [['christianity', 'All'], ['orthodox', 'Orthodox'], ['oriental-orthodox', 'Oriental Orthodox', 'orthodox'], ['catholic', 'Catholic'], ['protestant', 'Protestant']], subs: { orthodox: [['orthodox', 'Eastern Orthodox'], ['oriental-orthodox', 'Oriental Orthodox']] },
+      blurb: 'About 2.4 billion people. One God as Father, Son and Holy Spirit, and Jesus as God made man, who died and rose again.', sub: 'Eastern and Oriental Orthodox · Catholic · Protestant' },
     islam: { key: 'muslim', name: 'Islam', glyph: '☪', branches: [['islam', 'All'], ['sunni', 'Sunni'], ['shia', 'Shia']],
       blurb: 'About 1.9 billion people. One God, Allah, whose final revelation is the Quran, given to Muhammad, the last prophet.', sub: 'Sunni · Shia' },
     judaism: { key: 'jewish', name: 'Judaism', glyph: '✡', branches: [['judaism', 'Judaism']],
@@ -896,9 +896,16 @@
     catholic: { name: 'Catholic', eds: ['DRC', 'WEB', 'VUL', 'WLC', 'BYZ'], note: 'The 73 books defined by the Council of Trent (1546). Seven Old Testament books (the deuterocanon) and the Greek parts of Esther and Daniel are Scripture for Catholics.',
       parts: [['Old Testament · 46 books', 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH TOB JDT EST 1MA 2MA JOB PSA PRO ECC SOL WIS SIR ISA JER LAM BAR EZE DAN'.split(' ').concat(TWELVE)],
         ['Greek parts of Esther and Daniel', 'ESG DNG S3Y SUS BEL'.split(' ')]] },
-    orthodox: { name: 'Orthodox', eds: ['WEB', 'LXX', 'BYZ'], note: 'The Orthodox Old Testament follows the Greek Septuagint: the Catholic books plus 1 Esdras, 3 Maccabees, the Prayer of Manasseh and Psalm 151, with 4 Maccabees as an appendix. Its order puts the twelve minor prophets before Isaiah.',
+    orthodox: { name: 'Orthodox', sub: 'Eastern', eds: ['WEB', 'LXX', 'BYZ'], links: [['faith/christianity/orthodox', 'What the Eastern Orthodox believe', 'Holy Tradition, the Creed without the Filioque, theosis, icons'], ['lib/ccel-npnf214', 'The seven ecumenical councils', 'Nicaea 325 to Nicaea 787, with their acts and canons'], ['go/ccel-creeds2/Longer Catechism', 'The Longer Catechism', 'Philaret of Moscow']],
+      note: 'The Eastern Orthodox Old Testament follows the Greek Septuagint: the Catholic books plus 1 Esdras, 3 Maccabees, the Prayer of Manasseh and Psalm 151, with 4 Maccabees as an appendix. Its order puts the twelve minor prophets before Isaiah.',
       parts: [['Old Testament (Septuagint) · 49 books', 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH PRM 1ES EZR NEH TOB JDT EST 1MA 2MA 3MA PSA PSX JOB PRO ECC SOL WIS SIR'.split(' ').concat(TWELVE, 'ISA JER BAR LAM EPJ EZE DAN'.split(' '))],
         ['Appendix and Greek additions', '4MA ESG DNG S3Y SUS BEL'.split(' ')]] },
+    oriental: { name: 'Oriental Orthodox', sub: 'Oriental', parent: 'orthodox', eds: ['WEB', 'LXX', 'BYZ'],
+      links: [['faith/christianity/oriental-orthodox', 'What the Oriental Orthodox believe', 'Christ’s one united nature, the churches, why they do not accept Chalcedon'], ['lib/ccel-npnf214', 'The three councils they accept', 'Nicaea 325, Constantinople 381, Ephesus 431'], ['lib/ccel-npnf204', 'Athanasius of Alexandria', 'On the Incarnation and his other works'], ['lib/pd-book-of-enoch', '1 Enoch', 'In the Ethiopian and Eritrean Bible'], ['lib/sef-book-of-jubilees', 'Jubilees', 'In the Ethiopian and Eritrean Bible']],
+      note: 'The Coptic, Syriac, Armenian, Ethiopian, Eritrean and Indian Orthodox churches read the Old Testament in the Septuagint tradition, with the books Protestants call the Apocrypha. The list differs a little from church to church. The Ethiopian and Eritrean Bible is the largest of any church, 81 books, and includes 1 Enoch and Jubilees.',
+      parts: [['Old Testament · Coptic tradition', 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH TOB JDT EST 1MA 2MA JOB PSA PSX PRO ECC SOL WIS SIR ISA JER LAM BAR EPJ EZE DAN'.split(' ').concat(TWELVE)],
+        ['Greek parts of Esther and Daniel', 'ESG DNG S3Y SUS BEL'.split(' ')],
+        ['Also in the Ethiopian, Eritrean, Armenian or Syriac Bibles', '1ES 4ES PRM 3MA'.split(' ')]] },
     jw: { name: 'Witnesses', eds: ['ASV', 'KJV', 'WLC', 'TR'], note: 'The same 66 books as the Protestant Bible. Their own New World Translation is under copyright, so it is not printed here: read it at jw.org. The American Standard Version (1901) shown here prints the name Jehovah throughout the Old Testament and was printed by the Watch Tower Society itself from 1944.',
       parts: [['Old Testament · 39 books', OT39]] },
   };
@@ -937,7 +944,9 @@
       '<a href="#/books/' + pref.quran + '/' + (store.get('branch') || 'sunni') + '"' + (quran ? ' class="on"' : '') + '>Quran</a>' +
       '<a href="#/books/' + (torah ? t : 'JPS') + '/jewish"' + (torah ? ' class="on"' : '') + '>Torah</a></div>' +
       '<h1>' + (quran ? 'The Quran' : torah ? 'The Torah and Hebrew Bible' : 'The Bible') + '</h1>';
-    if (!torah) h += '<div class="seg even canon">' + Object.entries(set).map(([k, v]) => '<a href="#/books/' + (v.eds.includes(t) ? t : v.eds[0]) + '/' + k + '"' + (k === view ? ' class="on"' : '') + '>' + v.name + '</a>').join('') + '</div>';
+    if (!torah) { const topView = c.parent || view, fam = Object.entries(set).filter(([k, v]) => k === topView || v.parent === topView);
+      h += '<div class="seg even canon">' + Object.entries(set).filter(([k, v]) => !v.parent).map(([k, v]) => '<a href="#/books/' + (v.eds.includes(t) ? t : v.eds[0]) + '/' + k + '"' + (k === topView ? ' class="on"' : '') + '>' + v.name + '</a>').join('') + '</div>' +
+        (fam.length > 1 ? '<div class="seg even canon subseg">' + fam.map(([k, v]) => '<a href="#/books/' + (v.eds.includes(t) ? t : v.eds[0]) + '/' + k + '"' + (k === view ? ' class="on"' : '') + '>' + (v.sub || v.name) + '</a>').join('') + '</div>' : ''); }
     h += '<p class="lede" style="font-size:1rem">' + esc(c.note) + '</p><div class="reader-bar">' + pickerBtn(t) + '</div><p class="muted small">' + esc(trById[t].tradition) + '. ' + esc(trById[t].licence) + '</p>';
     const li = code => '<li><a href="#/read/' + t + '/' + code + '">' + esc(bookName[code]) + (has(t, code) ? '' : ' <span class="muted small">·&nbsp;' + esc(trById[trFor(code)].id) + '</span>') + '</a></li>';
     const works = col => L.filter(w => w.c === col).map(w => '<a href="#/lib/' + w.id + '">' + esc(w.t) + '</a>').join('');
@@ -948,6 +957,7 @@
         '<h2 id="tafsir">Quran commentary (tafsir)</h2><div class="topic-grid">' + works('Quran commentary (tafsir)') + '</div>'
       if ((EX.quran || []).length) h += EX.quran.map(([title, items]) => '<h2>' + esc(title) + '</h2><div class="extra-list">' + items.map(([path, label, note]) => '<a href="#/' + encodeURI(path) + '"><strong>' + esc(label) + '</strong><span>' + esc(note) + '</span></a>').join('') + '</div>').join('');
     } else {
+      if (c.links) h += '<h2>Councils and teaching</h2><div class="extra-list">' + c.links.map(([path, label, note]) => '<a href="#/' + encodeURI(path) + '"><strong>' + esc(label) + '</strong><span>' + esc(note) + '</span></a>').join('') + '</div>';
       for (const [title, list] of c.parts) h += '<h2>' + title + '</h2><ul class="booklist">' + list.filter(x => bookName[x]).map(li).join('') + '</ul>';
       if (torah) h += '<h2>The Oral Torah and rabbinic writings</h2><div class="topic-grid">' + ORAL.map(col => '<a href="#/lib/c/' + encodeURIComponent(col) + '">' + esc(col) + ' →</a>').join('') + '</div>';
       else h += '<h2>New Testament · 27 books</h2><ul class="booklist">' + NT27.map(li).join('') + '</ul>';
@@ -1681,12 +1691,13 @@
   const GUIDES = [['all', 'All'], ['christian', 'Christian'], ['muslim', 'Muslim'], ['jewish', 'Jewish']];
   let guide = store.get('guide') || 'all', chatLog = [], lastTopic = null, aiReady = null, aiUrl = null;
   // Faith leaders (fictional AI characters). The server has the matching instructions.
-  const CLERGY = { 'orthodox-priest': ['christian', 'Father Peter', 'Orthodox priest', 'm'], 'catholic-priest': ['christian', 'Father Thomas', 'Catholic priest', 'm'],
+  const CLERGY = { 'orthodox-priest': ['christian', 'Father Peter', 'Eastern Orthodox priest', 'm'], 'oriental-priest': ['christian', 'Abouna Markos', 'Coptic Orthodox priest', 'm'], 'catholic-priest': ['christian', 'Father Thomas', 'Catholic priest', 'm'],
     'protestant-pastor': ['christian', 'Pastor James', 'Protestant pastor', 'm'], 'sunni-imam': ['muslim', 'Imam Yusuf', 'Sunni imam', 'm'], 'shia-sheikh': ['muslim', 'Sheikh Hasan', 'Shia scholar', 'm'],
     'orthodox-rabbi': ['jewish', 'Rabbi David', 'Orthodox rabbi', 'm'], 'reform-rabbi': ['jewish', 'Rabbi Michael', 'Reform rabbi', 'm'] };
   // Each faith leader's symbol and colours (drawn here, so they look the same on every device).
   const SYM = {
     'orthodox-priest': '<path d="M24 4v40M17 11h14M10 19h28M16 35l16-6" />',
+    'oriental-priest': '<path d="M24 5v38M5 24h38" /><circle cx="24" cy="24" r="7" /><path d="M20 5h8M20 43h8M5 20v8M43 20v8" />',
     'catholic-priest': '<path d="M24 4v40M11 16h26" />',
     'protestant-pastor': '<path d="M24 4v22M16 11h16" /><path d="M6 30c6-3 12-3 18 1 6-4 12-4 18-1v12c-6-3-12-3-18 1-6-4-12-4-18-1z" />',
     'sunni-imam': '<path d="M30 8a16 16 0 1 0 0 32a13 13 0 1 1 0-32z" /><path d="M35 17l1.8 4.2 4.5.4-3.4 3 1 4.4-3.9-2.3-3.9 2.3 1-4.4-3.4-3 4.5-.4z" fill="currentColor" stroke="none"/>',
@@ -1694,7 +1705,7 @@
     'orthodox-rabbi': '<path d="M24 5l17 29H7zM24 43L7 14h34z" />',
     'reform-rabbi': '<path d="M24 10v32M6 14c0 12 8 16 18 16s18-4 18-16M12 14c0 8 5 11 12 11s12-3 12-11M18 14c0 4 2 6 6 6s6-2 6-6M16 42h16" />',
   };
-  const LOOK = { '': ['#F3DFA6', '#D4AF37', '#8B5A2B'], 'orthodox-priest': ['#F6D58A', '#B8862F', '#5E1A14'], 'catholic-priest': ['#FFF3C4', '#E2B93B', '#7A1E1E'],
+  const LOOK = { '': ['#F3DFA6', '#D4AF37', '#8B5A2B'], 'orthodox-priest': ['#F6D58A', '#B8862F', '#5E1A14'], 'oriental-priest': ['#F4E3B8', '#A8782A', '#3A1410'], 'catholic-priest': ['#FFF3C4', '#E2B93B', '#7A1E1E'],
     'protestant-pastor': ['#CFE0F5', '#3E6DA8', '#14284A'], 'sunni-imam': ['#CDEBC6', '#3D8B4A', '#123A1E'], 'shia-sheikh': ['#7A9E7E', '#1F4D2E', '#050A06'],
     'orthodox-rabbi': ['#E3EEFF', '#3F6FB5', '#0F2347'], 'reform-rabbi': ['#E7DDF7', '#6A4FA0', '#26184A'] };
   const symSvg = (k, size) => k && SYM[k] ? '<svg viewBox="0 0 48 48" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SYM[k] + '</svg>'
@@ -1754,7 +1765,7 @@
     answer(q);
   }
   /* ---------- debate bot: paste what they said, get a short reply to say out loud ---------- */
-  const SIDES = [['orthodox', 'Orthodox'], ['catholic', 'Catholic'], ['protestant', 'Protestant'], ['sunni', 'Sunni'], ['shia', 'Shia'], ['jewish', 'Jewish']];
+  const SIDES = [['orthodox', 'Eastern Orthodox'], ['oriental', 'Oriental Orthodox'], ['catholic', 'Catholic'], ['protestant', 'Protestant'], ['sunni', 'Sunni'], ['shia', 'Shia'], ['jewish', 'Jewish']];
   let sparSide = SIDES.some(x => x[0] === store.get('spar-side')) ? store.get('spar-side') : 'orthodox', sparLog = [];
   function spar(q) {
     document.title = 'Debate bot · Contradiction AI';
@@ -2073,12 +2084,14 @@
     ['elias', 'christian', 'Elias', 'Catholic street apologist', 'Combative and fast. Argues from the Quran and hadith themselves, in Arabic.', { bg: '#dbe6ff', skin: '#e0ac7e', hair: '#2b2118', beard: 'full', hat: '', robe: '#1e3a8a', mark: 'cross' }],
     ['nathan', 'christian', 'Pastor Nathan', 'Reformed Protestant scholar', 'Calm and exacting. The Greek text, textual criticism, Scripture alone.', { bg: '#e0ecff', skin: '#f1c9a5', hair: '#7a5a3a', beard: 'none', hat: '', robe: '#334155', mark: 'collar', glasses: 1 }],
     ['seraphim', 'christian', 'Father Seraphim', 'Eastern Orthodox priest', 'The Church Fathers, the councils, the Septuagint and philosophy.', { bg: '#e7e2ff', skin: '#e8b98f', hair: '#3b2f2f', beard: 'long', hat: 'kamilavka', robe: '#111827', mark: 'cross' }],
+    ['kyrillos', 'christian', 'Abouna Kyrillos', 'Coptic Orthodox priest', 'Athanasius and Cyril of Alexandria, the first three councils, the Coptic tradition.', { bg: '#efe6d2', skin: '#c99468', hair: '#2a2018', beard: 'long', hat: 'kamilavka', robe: '#111827', mark: 'cross' }],
     ['thomas', 'christian', 'Thomas', 'Catholic apologist', 'Friendly and methodical. Philosophy, resurrection evidence, Church history.', { bg: '#dcecff', skin: '#f3cfae', hair: '#4a3020', beard: 'short', hat: '', robe: '#7A2723', mark: 'cross' }],
     ['yusuf', 'muslim', 'Yusuf', 'Sunni street debater', 'Sharp and philosophical. The logic of the Trinity, Bible contradictions.', { bg: '#d9f5e8', skin: '#c68b5e', hair: '#1b1410', beard: 'full', hat: '', robe: '#065f46', mark: '' }],
     ['idris', 'muslim', 'Dr. Idris', 'Sunni scholar', 'Calm and courteous. Modern New Testament scholarship.', { bg: '#dcf7ec', skin: '#b97f55', hair: '#2a211b', beard: 'grey', hat: 'kufi', robe: '#0f766e', mark: '', glasses: 1 }],
     ['hasan', 'muslim', 'Sayyid Hasan', 'Twelver Shia scholar', 'The Quran, the Ahl al-Bayt, Nahj al-Balagha, al-Kafi and reason.', { bg: '#e2f5ec', skin: '#cf9a6b', hair: '#1b1410', beard: 'full', hat: 'amama', robe: '#3f3f46', mark: '' }],
     ['avraham', 'jewish', 'Rabbi Avraham', 'Counter-missionary rabbi', 'The Hebrew text in context; the eternal covenant.', { bg: '#ece4ff', skin: '#efc29b', hair: '#3a2c22', beard: 'full', hat: 'kippah', robe: '#1f2937', mark: '' }],
-    ['meir', 'jewish', 'Rabbi Meir', 'Orthodox Talmudist', 'Mishnah, Talmud, Rashi and Maimonides; the chain of the Oral Torah.', { bg: '#efe8ff', skin: '#e9bb92', hair: '#d9d4cc', beard: 'longwhite', hat: 'fedora', robe: '#0b0b0f', mark: '' }]];
+    ['meir', 'jewish', 'Rabbi Meir', 'Orthodox Talmudist', 'Mishnah, Talmud, Rashi and Maimonides; the chain of the Oral Torah.', { bg: '#efe8ff', skin: '#e9bb92', hair: '#d9d4cc', beard: 'longwhite', hat: 'fedora', robe: '#0b0b0f', mark: '' }],
+    ['caleb', 'jw', 'Brother Caleb', 'Jehovah’s Witness elder', 'Polite and well drilled. The New World Translation, the divine name, John 14:28 and Colossians 1:15.', { bg: '#e3eefc', skin: '#efc7a2', hair: '#5a4632', beard: 'none', hat: '', robe: '#1f3a5f', mark: '', glasses: 1 }]];
   const CHAR = Object.fromEntries(CHARS.map(c => [c[0], c]));
   function charSvg(id, size) {
     const o = CHAR[id][5], beard = { full: 'M30 62q20 24 40 0v-6q-20 12-40 0z', short: 'M33 64q17 14 34 0v-4q-17 8-34 0z', long: 'M28 60q22 40 44 0v-4q-22 12-44 0z', grey: 'M31 62q19 20 38 0v-5q-19 10-38 0z', longwhite: 'M27 60q23 44 46 0v-4q-23 12-46 0z' }[o.beard];
@@ -2347,7 +2360,7 @@
     const ytUrl = v => 'https://www.youtube.com/' + (v.short ? 'shorts/' : 'watch?v=') + encodeURIComponent(v.id);
     const clean = t => String(t || '').replace(/\s*#shorts?\b/ig, '').trim();
     app.innerHTML = hero('jw', 'Jehovah’s Witnesses', d.intro) +
-      '<nav class="chips jw-nav">' + [['teach', 'What they teach'], ['bible', 'Their Bible'], ['say', 'When they say…'], ['ask', 'Ask them…'], ['own', 'From their own Bible'], ['debates', 'Our debates']].map(([k, l]) => '<a class="chip" href="#/jw/' + k + '">' + l + '</a>').join('') + '</nav>' +
+      '<nav class="chips jw-nav">' + [['teach', 'What they teach'], ['bible', 'Their Bible'], ['books', 'Their books and dates'], ['say', 'When they say…'], ['ask', 'Ask them…'], ['own', 'From their own Bible'], ['debates', 'Our debates']].map(([k, l]) => '<a class="chip" href="#/jw/' + k + '">' + l + '</a>').join('') + '</nav>' +
       head('teach', 'What they teach', 'In their own words. Every point links to the page on their website that says it.') +
       d.beliefs.map(b => '<details class="acc"><summary>' + esc(b.h) + '</summary><div class="acc-body"><ul class="jw-points">' + b.points.map(p => '<li>' + rich(p) + '</li>').join('') + '</ul>' +
         '<p class="small jw-src"><strong>Their own pages:</strong> ' + b.src.map(x => ext(x[0], x[1])).join(' · ') + '</p></div></details>').join('') +
@@ -2358,6 +2371,10 @@
         '<div class="jw-vs"><div class="jw-box jw-theirs"><span class="tag">Their Bible</span><p>' + esc(x.nwt) + '</p></div><div class="jw-box jw-most"><span class="tag">Most Bibles</span><p>' + esc(x.most) + '</p></div></div>' +
         '<p class="jw-orig"><span class="tag">The original</span> <span class="orig" dir="auto">' + esc(x.orig) + '</span></p><p>' + rich(x.note) + '</p>' + refs([x.ref].concat(x.also || [])) +
         '<p class="small"><a href="#/parallel/' + encodeURIComponent(x.ref) + '">Compare every edition on this site →</a> · ' + ext('Read it in their Bible', x.url) + '</p></div></details>').join('') +
+      head('books', 'Do they have extra scriptures?') + '<p>' + rich(d.scriptures) + '</p>' +
+      '<div class="jw-own">' + d.books.map(b => '<div class="jw-ownrow"><a class="ref" href="#/lib/' + esc(b[0]) + '">' + esc(b[1]) + '</a><span>' + esc(b[2]) + '</span><a href="#/lib/' + esc(b[0]) + '">Read it →</a></div>').join('') + '</div>' +
+      '<h3 class="ours-h jw-h3">What those books said about the dates</h3>' +
+      d.dates.map(x => '<details class="acc"><summary>' + esc(x.year) + '</summary><div class="acc-body"><section class="sec"><span class="tag">Their book said</span><p>“' + esc(x.quote) + '”</p><p class="small"><a href="#/' + esc(x.link) + '">' + esc(x.where) + ' →</a></p></section><p>' + rich(x.now) + '</p></div></details>').join('') +
       head('say', 'When they say…', 'Their most common arguments, each with a reply you can say out loud and the comeback to expect.') + def.map(e => item(e, e.claim, e.say, 'Say this')).join('') +
       head('ask', 'Ask them…', 'Questions to put back, with the reason each one lands.') + att.map(e => item(e, e.ask, e.why, 'Why it lands')).join('') +
       head('own', 'From their own Bible', 'Verses that still say it in the New World Translation. Quote these as “your own Bible says”.') +
@@ -2458,12 +2475,13 @@
     const h = HUBS[slug];
     if (!h) return notFound();
     if (!h.branches.some(b => b[0] === branch)) branch = h.branches[0][0];
-    const t = B.traditions.find(x => x.slug === branch);
+    const t = B.traditions.find(x => x.slug === branch), top = (h.branches.find(b => b[0] === branch) || [])[2] || branch;
     document.title = (branch === h.branches[0][0] ? h.name : t.short) + ' · Contradiction AI';
     const tops = G.topics.filter(x => x.views[h.key]);
     app.innerHTML = '<section class="banner ' + h.key + '" data-glyph="' + h.glyph + '" style="--ms:url(brand/ms-' + h.key + '.jpg)"><p class="crumbs"><a href="#/faiths">Faiths</a></p><h1>' + h.name + '</h1><p>' + esc(h.blurb) + '</p>' +
       '<a class="btn" href="#/ask" data-set-guide="' + h.key + '">' + h.glyph + ' Ask the ' + FAITH_ADJ[h.key] + ' guide</a></section>' +
-      (h.branches.length > 1 ? '<div class="seg even">' + h.branches.map(b => '<a href="#/faith/' + slug + '/' + b[0] + '"' + (b[0] === branch ? ' class="on"' : '') + '>' + b[1] + '</a>').join('') + '</div>' : '<div style="height:10px"></div>') +
+      (h.branches.length > 1 ? '<div class="seg even">' + h.branches.filter(b => !b[2]).map(b => '<a href="#/faith/' + slug + '/' + b[0] + '"' + (b[0] === top ? ' class="on"' : '') + '>' + b[1] + '</a>').join('') + '</div>' : '<div style="height:10px"></div>') +
+      (h.subs && h.subs[top] ? '<div class="seg even subseg">' + h.subs[top].map(b => '<a href="#/faith/' + slug + '/' + b[0] + '"' + (b[0] === branch ? ' class="on"' : '') + '>' + b[1] + '</a>').join('') + '</div>' : '') +
       '<p class="lede">' + esc(t.summary) + '</p>' +
       '<div class="section-head"><h2>' + (branch === 'christianity' || branch === 'islam' ? 'What they all believe' : 'What they believe') + '</h2></div>' +
       t.sections.map((s, i) => '<details class="acc ' + h.key + '"' + (i === 0 ? ' open' : '') + '><summary><span class="n">' + (i + 1) + '</span>' + esc(s.h) + '</summary><div class="body"><ul>' +

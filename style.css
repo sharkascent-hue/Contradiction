@@ -1215,6 +1215,8 @@ body.chatting .side-contact, body.on-contact .side-contact { display: none; }
 .jw-ownrow { display: grid; grid-template-columns: 128px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: .94rem; }
 .jw-ownrow a:last-child { font-size: .82rem; white-space: nowrap; }
 @media (max-width: 560px) { .jw-vs { grid-template-columns: 1fr; } .jw-ownrow { grid-template-columns: 1fr; gap: 4px; } }
+.seg.subseg { margin-top: -4px; transform: scale(.94); transform-origin: top center; }
+.seg.subseg a { font-size: .9rem; }
 .ourvids { margin: 18px 0 8px; }
 .ourvids-h { margin: 14px 0 4px; font-size: 1rem; letter-spacing: .02em; }
 .ourvids .vid-body a { margin-top: auto; }

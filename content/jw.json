@@ -446,5 +446,48 @@
    "https://wol.jw.org/en/wol/b/r1/lp-e/nwtsty/66/1#study=discover&v=66:1:17"
   ]
  ],
- "videos": "jehovah|witness|\\bJW\\b|watchtower"
+ "videos": "jehovah|witness|\\bJW\\b|watchtower",
+ "scriptures": "Jehovah’s Witnesses have no extra scriptures. Their site says they base their beliefs on the 66 books of the Bible. What is their own is the translation (the New World Translation) and the teaching that comes from the Governing Body through The Watchtower and their study books. Two of their early study books are old enough to be free to read here in full.",
+ "books": [
+  [
+   "wt-harp-of-god",
+   "The Harp of God (1921)",
+   "Their main study book of the 1920s, by J. F. Rutherford, the Society’s second president."
+  ],
+  [
+   "wt-finished-mystery",
+   "The Finished Mystery (1917)",
+   "Published as volume 7 of Studies in the Scriptures, a commentary on Revelation and Ezekiel."
+  ]
+ ],
+ "dates": [
+  {
+   "year": "1874",
+   "now": "Today they teach that Christ’s invisible presence began in 1914.",
+   "quote": "The time of the Lord’s second presence dates from 1874.",
+   "where": "The Harp of God (1921), paragraph 400",
+   "link": "lib/wt-harp-of-god/5/56"
+  },
+  {
+   "year": "1914",
+   "now": "Today the starting year is given as 607 BC. The date 1914 was kept; what it means changed from the end of the old order to the start of Christ’s invisible rule.",
+   "quote": "This period beginning with the year 606 B.C. necessarily must end in 1914 A.D.",
+   "where": "The Harp of God (1921), paragraph 430",
+   "link": "lib/wt-harp-of-god/5/89"
+  },
+  {
+   "year": "1918",
+   "now": "The harvest did not end in 1918.",
+   "quote": "We should expect, then, the general harvest of the gospel age to end in 1918.",
+   "where": "The Harp of God (1921), paragraph 411",
+   "link": "lib/wt-harp-of-god/5/68"
+  },
+  {
+   "year": "1925",
+   "now": "No kingdom was set up in Palestine in 1925.",
+   "quote": "There is evidence that the establishment of the Kingdom in Palestine will probably be in 1925, ten years later than we once calculated.",
+   "where": "The Finished Mystery (1917), on Revelation 7",
+   "link": "lib/wt-finished-mystery/4/19"
+  }
+ ]
 }
